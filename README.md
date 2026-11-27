@@ -469,6 +469,13 @@ test/trunk r13553 (19/11/2026, the bugs Claude) fixes `TRACE`'s race: the test
 reads the trace through `.TraceObject~notify`, which gets each object complete;
 `TRACE` alone on Windows passes (run 44562554943), and on Linux three of three.
 `windows-suite.yml` defaults to it.
+On ooRexx r13690 with test/trunk r13690 and Endive 1.3.0, without `WinWasi` (27/11/2026,
+`results/suite-jvm-r13690-windows-java25-server.csv`, run 46003159444): **416 of 429**,
+25,921 tests, 33 failures, 2 errors: the usual twelve and `QUALIFY`, whose new
+`TEST_QUALIFY_TILDE_HOME_UNSET` (test/trunk r13617; also `ADDRESS`'s new
+`TEST_COMMAND_CD_TILDE_HOME_UNSET`) is for Unix and runs here because the module is a
+Unix to Rexx: on Windows the launcher sets the module's `HOME` from `USERPROFILE`, and
+`cd ~` goes to cmd.exe.
 
 Endive 1.2.0's WASI read files' attributes through a view Windows does not have
 (`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
