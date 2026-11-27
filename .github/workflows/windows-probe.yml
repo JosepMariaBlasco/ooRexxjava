@@ -32,7 +32,6 @@ jobs:
           cache: maven
       - name: rexxj.jar
         run: |
-          scripts/endive-compiler.sh
           (cd host && mvn -q -B clean package -DskipTests -Pembedded -Dwasm.file="$GITHUB_WORKSPACE/dist/rexx.wasm")
           cp host/target/rexxj.jar dist/
           cp launchers/windows/*.cmd dist/

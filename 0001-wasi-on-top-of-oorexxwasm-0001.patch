@@ -1,7 +1,7 @@
 diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
 --- oorexx.ref/CMakeLists.txt
 +++ oorexx/CMakeLists.txt
-@@ -689,8 +689,15 @@
+@@ -691,8 +691,15 @@
              ${build_platform_dir}/verinfo.rc)
     set (platform_rexxapi_libs wsock32)
  else ()
@@ -17,7 +17,7 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
  endif ()
  # Library definition
  if (ORX_WASM)
-@@ -1005,6 +1012,18 @@
+@@ -1007,6 +1014,18 @@
                ${build_extensions_rxsock_dir}/rxsock.cpp
                ${build_extensions_rxsock_dir}/rxsockfn.cpp
                ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)
@@ -36,26 +36,6 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
    endif ()
    set_source_files_properties(${wasm_embedded_package_sources}
                PROPERTIES COMPILE_DEFINITIONS OOREXX_EMBEDDED_PACKAGE)
-diff -ruN oorexx.ref/common/platform/unix/SysFile.cpp oorexx/common/platform/unix/SysFile.cpp
---- oorexx.ref/common/platform/unix/SysFile.cpp
-+++ oorexx/common/platform/unix/SysFile.cpp
-@@ -128,6 +128,16 @@
- {
-     flags = openFlags;           // save the initial flag values
- 
-+#ifdef __wasi__
-+    // Chicory's WASI (Java's file channels) cannot read and append through
-+    // the same descriptor: with O_APPEND it opens for writing only, and
-+    // reading fails with EBADF.  write() already seeks to the end before
-+    // writing when flags has O_APPEND, so open without it if we also read.
-+    if ((openFlags & O_APPEND) != 0 && (openFlags & O_ACCMODE) != O_WRONLY)
-+    {
-+        openFlags &= ~O_APPEND;
-+    }
-+#endif
-     // we must open this with the NOINHERIT flag added
-     fileHandle = ::open64(name, openFlags, (mode_t)openMode);
-     if ( fileHandle == -1 )
 diff -ruN oorexx.ref/interpreter/package/PackageManager.cpp oorexx/interpreter/package/PackageManager.cpp
 --- oorexx.ref/interpreter/package/PackageManager.cpp
 +++ oorexx/interpreter/package/PackageManager.cpp
@@ -138,7 +118,7 @@ diff -ruN oorexx.ref/interpreter/platform/unix/SysRexxUtil.cpp oorexx/interprete
  
  
      if (!isatty(ttyfd))                 /* connected to a terminal ?          */
-@@ -1689,19 +1698,19 @@
+@@ -1760,19 +1769,19 @@
      else if (!strcasecmp(selector, "PMEM"))  /* Show max memory RSS used   */
      {
          char buffer[100];

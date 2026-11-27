@@ -3,10 +3,7 @@
   <groupId>rexxjvm</groupId><artifactId>rexxjvm</artifactId><version>0.1</version>
   <properties>
     <maven.compiler.release>11</maven.compiler.release>
-    <endive.version>1.2.0</endive.version>
-    <!-- Endive's compiler with its call_indirect dispatch in smaller methods, installed in the
-         local Maven repository by scripts/endive-compiler.sh (host/chicory-patch/README.md) -->
-    <endive.compiler.version>1.2.0-orx1</endive.compiler.version>
+    <endive.version>1.3.0</endive.version>
     <!-- true: leave Endive's call_indirect dispatch as it is (static-table/README.md) -->
     <static.table.skip>false</static.table.skip>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -15,7 +12,7 @@
     <dependency><groupId>run.endive</groupId><artifactId>runtime</artifactId><version>${endive.version}</version></dependency>
     <dependency><groupId>run.endive</groupId><artifactId>wasi</artifactId><version>${endive.version}</version></dependency>
     <!-- the compiler brings ASM, which rexxjvm.Natives uses too -->
-    <dependency><groupId>run.endive</groupId><artifactId>compiler</artifactId><version>${endive.compiler.version}</version></dependency>
+    <dependency><groupId>run.endive</groupId><artifactId>compiler</artifactId><version>${endive.version}</version></dependency>
   </dependencies>
   <build><plugins>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.6.0</version>
@@ -53,7 +50,7 @@
         <finalName>rexxj</finalName>
         <plugins>
           <plugin><groupId>run.endive</groupId><artifactId>endive-compiler-maven-plugin</artifactId><version>${endive.version}</version>
-            <dependencies><dependency><groupId>run.endive</groupId><artifactId>compiler</artifactId><version>${endive.compiler.version}</version></dependency></dependencies>
+            <dependencies><dependency><groupId>run.endive</groupId><artifactId>compiler</artifactId><version>${endive.version}</version></dependency></dependencies>
             <executions><execution><goals><goal>compile</goal></goals>
               <configuration>
                 <name>rexxjvm.RexxModule</name>

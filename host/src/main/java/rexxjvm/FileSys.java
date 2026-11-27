@@ -19,7 +19,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -34,7 +33,7 @@ import java.util.concurrent.TimeUnit;
  * File system calls that WASI preview 1 cannot express, or that Chicory's WASI gets
  * wrong, for {@code compat/orx_wasi_fs.c} (which says why each one is here): stat and
  * lstat with mode, owner, group and signed times; access against the file's
- * permissions; chmod; rename; setting the times. Paths are the host's, absolute.
+ * permissions; chmod; setting the times. Paths are the host's, absolute.
  * Every function returns 0, or one of the error codes below (orx_wasi_fs.c maps them
  * to the module's errno values).
  */
@@ -63,9 +62,6 @@ final class FileSys {
                 (inst, a) -> new long[] { access(path(inst.memory(), (int) a[0]), (int) a[1]) }),
             new HostFunction("rexxjvm", "file_chmod", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { chmod(path(inst.memory(), (int) a[0]), (int) a[1]) }),
-            new HostFunction("rexxjvm", "file_rename", List.of(ValType.I32, ValType.I32), i32,
-                (inst, a) -> new long[] { rename(path(inst.memory(), (int) a[0]),
-                                                 path(inst.memory(), (int) a[1])) }),
             new HostFunction("rexxjvm", "file_real_path", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { realPath(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
             new HostFunction("rexxjvm", "file_symlink", List.of(ValType.I32, ValType.I32), i32,
@@ -231,17 +227,6 @@ final class FileSys {
             } catch (IOException | RuntimeException y) {
                 return ENOTSUP;
             }
-        } catch (IOException | RuntimeException x) {
-            return error(x);
-        }
-    }
-
-    /** rename(2): an atomic move is exactly that on a POSIX host (it replaces the target). */
-    static int rename(Path from, Path to) {
-        if (from == null || to == null) return ENOENT;
-        try {
-            Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
-            return 0;
         } catch (IOException | RuntimeException x) {
             return error(x);
         }

@@ -9,7 +9,7 @@ mkdir -p "$WORK" && cd "$WORK"
 W=$WORK/wasi-sdk-34.0-x86_64-linux
 # oorexxwasm's generic WebAssembly layer (its 0001, the only patch a WASI build applies),
 # from a fixed commit (its HEAD moves with the family's revision)
-OOREXXWASM_REV=51e9c2f3465e86f9c9333f16633bce6371c7a4e5
+OOREXXWASM_REV=bc5d66c6bb87106af230093cabd1c5e221a21fbf
 if [ "$(git -C oorexxwasm rev-parse HEAD 2>/dev/null)" != "$OOREXXWASM_REV" ]; then
   rm -rf oorexxwasm && git init -q oorexxwasm
   git -C oorexxwasm fetch -q --depth 1 https://github.com/JosepMariaBlasco/oorexxwasm "$OOREXXWASM_REV"
@@ -25,15 +25,21 @@ if [ "$(cat BSF4ooRexx/.svn-rev 2>/dev/null)" != "$BSF_REV" ]; then
   svn export -q -r "$BSF_REV" https://svn.code.sf.net/p/bsf4oorexx/code/branches/850 BSF4ooRexx.tmp
   echo "$BSF_REV" > BSF4ooRexx.tmp/.svn-rev && mv BSF4ooRexx.tmp BSF4ooRexx
 fi
-# the patches only on a fresh export: applying them again to a patched tree breaks it
-if [ ! -d oorexx ]; then
-  svn export -q -r 13550 https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
+# ooRexx's trunk, from a fixed revision; the patches only on a fresh export: applying
+# them again to a patched tree breaks it. An export is no working copy, so CMake cannot
+# read the revision from SVN (it would be 0: .RexxInfo~revision, and the Rexx Parser
+# refuses to load): it is written into CMakeLists.txt's ORX_BLD_LVL
+OOREXX_REV=13690
+if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
+  rm -rf oorexx oorexx.tmp
+  svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   (cd oorexx.tmp && patch -p1 -s < ../oorexxwasm/patches/0001-wasm-generic-layer.patch \
-                 && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch")
-  mv oorexx.tmp oorexx
+                 && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch" \
+                 && sed -i "s/^set (ORX_BLD_LVL 0)$/set (ORX_BLD_LVL $OOREXX_REV)/" CMakeLists.txt \
+                 && grep -q "^set (ORX_BLD_LVL $OOREXX_REV)$" CMakeLists.txt)
+  echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
-# the Java launcher (Endive 1.2.0, Chicory's successor)
-"$HERE/scripts/endive-compiler.sh"   # Endive's compiler, patched (host/chicory-patch)
+# the Java launcher (Endive 1.3.0, Chicory's successor)
 (cd "$HERE/host" && "$HERE/scripts/mvn22.sh" -q -B clean package -DskipTests)
 JAR=$HERE/host/target/rexxjvm-0.1.jar
 printf '#!/bin/sh\nexec java -jar %s "$@"\n' "$JAR" > runwasm; chmod +x runwasm
@@ -83,7 +89,7 @@ cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_
   -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm"
 # the objects above reach the link through the linker flags, so CMake does not know
 # rexx depends on them: link it again every time (it takes seconds)
-rm -f build/bin/rexx
+rm -f build/bin/rexx build/bin/rexximage   # the objects above are no CMake dependency: relink both
 cmake --build build --target rexx_exe rexx_img -j"$(nproc)"
 mkdir -p dist && cp build/bin/rexx dist/rexx.wasm && cp build/bin/rexx.img dist/
 # the Rexx side of the embedded native packages (::requires "rxregexp.cls"),
@@ -91,6 +97,12 @@ mkdir -p dist && cp build/bin/rexx dist/rexx.wasm && cp build/bin/rexx.img dist/
 for f in rxregexp/rxregexp.cls rxsock/socket.cls rxsock/streamsocket.cls rxsock/mime.cls rxsock/smtp.cls json/json.cls yaml/yaml.cls logicalwrapper/logicalwrapper.cls \
          dateparser/dateparser.cls csvStream/csvStream.cls; do
   cp "oorexx/extensions/$f" dist/
+done
+# the Rexx Parser and Highlighter (RFE #878, in ooRexx since r13570), as ooRexx installs
+# it: parser.cls and parser/ next to it, and its three utilities (shebang as rexx's)
+rm -rf dist/parser && cp -r oorexx/extensions/parser/parser oorexx/extensions/parser/parser.cls dist/
+for f in highlight.rex fencedcode.rex rexxcheck.rex; do
+  sed '1s|@OOREXX_SHEBANG_PROGRAM@|/usr/bin/env rexx|' "oorexx/extensions/parser/utilities/$f" > "dist/$f"
 done
 # BSF4ooRexx: BSF.CLS (and the Rexx packages that go with it), and its Java side in one
 # jar: bsf4oorexx.dev/source_java compiled for Java 8 (the classes compiled at the

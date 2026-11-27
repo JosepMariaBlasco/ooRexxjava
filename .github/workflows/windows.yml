@@ -31,7 +31,6 @@ jobs:
           cache: maven
       - name: rexxj.jar
         run: |
-          scripts/endive-compiler.sh
           (cd host && mvn -q -B clean package -DskipTests -Pembedded -Dwasm.file="$GITHUB_WORKSPACE/dist/rexx.wasm")
           cp host/target/rexxj.jar dist/
           cp launchers/windows/*.cmd dist/
@@ -84,9 +83,3 @@ jobs:
           Get-ChildItem $env:TEMP -Filter ".ooRexx-jvm-*.log" -Force | ForEach-Object {
             "---- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
           exit $rc
-      - name: Endive's WASI and file attributes (host/chicory-reports/endive, StatAttributes)
-        shell: bash
-        run: |
-          cd host/chicory-reports/endive
-          mvn -q -B package dependency:build-classpath -Dmdep.outputFile=cp.txt
-          java -cp "target/endive-repro-1.jar;$(cat cp.txt)" repro.StatAttributes

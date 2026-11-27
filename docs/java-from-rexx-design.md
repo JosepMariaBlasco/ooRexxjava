@@ -618,7 +618,7 @@ The first use of runs: a minimal server and client, meant for the suite first.
   (`WinPath`: PWD, PATH, the program's name, `.RexxInfo`, `FileSys`, commands);
   `/bin/sh -c` as `%ComSpec% /s /c "…"`; Endive's three WASI functions that read
   `"unix:*"` replaced on Windows (`WinWasi`: every `stat` failed, so `rexx.img`
-  could not be loaded). CI: `.github/workflows/windows.yml`, a Linux job builds
+  could not be loaded; gone with Endive 1.3.0, which has the fix, endive#282). CI: `.github/workflows/windows.yml`, a Linux job builds
   the jar over the saved build's `rexx.wasm`, a Windows job runs
   `tests/windows/run.ps1` on Java 21 and 25. Not yet: the warm JVM on Windows
   (step 4), the suite on Windows.

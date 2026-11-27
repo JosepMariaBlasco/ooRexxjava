@@ -58,7 +58,7 @@ if ($rel -and (Test-Path $rel)) {
     if ($m) { $jv = [int]$m.Matches[0].Groups[1].Value }
 }
 if ($jv -ge 22) {
-    # added to the caller's options (windows-endive.yml's -Drexxjvm.winwasi=false), and
+    # added to the caller's options, and
     # those put back afterwards: the checks below run with them too
     $opts = $env:REXXJ_JAVA_OPTIONS
     $env:REXXJ_JAVA_OPTIONS = "$opts -Drexxjvm.memory=native".Trim()

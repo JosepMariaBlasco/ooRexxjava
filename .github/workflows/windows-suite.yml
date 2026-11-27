@@ -29,7 +29,7 @@ on:
         default: '25'
       test_rev:
         description: test/trunk revision
-        default: '13553'
+        default: '13690'
       server:
         description: Through the warm JVM (rexxjs.exe), as on Linux
         default: 'true'
@@ -59,7 +59,6 @@ jobs:
       - name: rexxj.jar for dist-test
         run: |
           D=$RUNNER_TEMP/in/dist-test
-          scripts/endive-compiler.sh
           (cd host && mvn -q -B clean package -DskipTests -Pembedded -Dwasm.file="$D/rexx.wasm")
           cp host/target/rexxj.jar "$D/"
           cp launchers/windows/*.cmd "$D/"

@@ -5,7 +5,7 @@ Endive translates every `call_indirect` of a signature into a static method
 interruption, looks the table up (`Instance.table(i)`, then
 `TableInstance.requiredRef` and `instance` for the entry), and dispatches on
 the function number it found: a `switch` on its top bits, and a
-`lookupswitch` in an `Indirect_N_k.apply` (`host/chicory-patch/` keeps those
+`lookupswitch` in an `Indirect_N_k.apply` (Endive since 1.3.0, endive#277, keeps those
 under HotSpot's 8,000-byte limit). In `rexxcps` every C++ virtual call goes
 through it: 18% of the time in a steady state, half of it in the table's
 lookup (async-profiler, 26 s run, README "Speed").

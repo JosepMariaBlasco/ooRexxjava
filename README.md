@@ -8,8 +8,8 @@ written in pure Java (no JNI, no native code): the Bytecode Alliance's
 continuation of [Chicory](https://github.com/dylibso/chicory), on which this
 project ran until 03/11/2026.
 
-**Status:** proof of concept (01/11/2026). ooRexx trunk r13550 (since
-19/11/2026; r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
+**Status:** proof of concept (01/11/2026). ooRexx trunk r13690 with Endive 1.3.0
+(since 27/11/2026; r13550 from 19/11/2026, r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
 below were measured on unless they say otherwise), built
 for `wasm32-wasip1-threads` with wasi-sdk 34, runs on OpenJDK 21 with
 Endive 1.2.0 (Chicory 1.7.5 until 03/11/2026): multithreading (`START`, `GUARD ON WHEN`, `REPLY`),
@@ -117,6 +117,9 @@ On ooRexx r13550 with test/trunk r13551 (19/11/2026,
 `suite-jvm-r13550-server.csv`): **413 of 413** in 3 min, 25,090 tests (r13546: the
 `Throw()` API, with its tests in `API/oo/METHOD` and `FUNCTION`; r13550: error 4.901
 for an uncaught thrown condition with a description).
+On ooRexx r13690 with test/trunk r13690 and Endive 1.3.0 (27/11/2026,
+`suite-jvm-r13690-server.csv`): **429 of 429**, 25,921 tests, with the Rexx
+Parser's groups (`extensions/parser`, in ooRexx since r13570-r13573).
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,
@@ -151,7 +154,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13550 from SourceForge,
+access (wasi-sdk 34, ooRexx trunk r13690 from SourceForge,
 [`oorexxwasm`](https://github.com/JosepMariaBlasco/oorexxwasm)'s generic
 WebAssembly layer, its `patches/0001-wasm-generic-layer.patch`, from the
 commit `OOREXXWASM_REV` in `build.sh`, BSF4ooRexx's SVN `branches/850` at
@@ -169,6 +172,7 @@ Rexx program.
 | `rexx.img` | The interpreter's image. |
 | `rxregexp.cls` | The Rexx side of `rxregexp` (the native side, like `rxmath` and `hostemu`, is embedded in the interpreter). |
 | `json.cls`, `yaml.cls`, `logicalwrapper.cls`, `dateparser.cls`, `csvStream.cls` | The extensions written in Rexx alone. |
+| `parser.cls`, `parser/`, `highlight.rex`, `fencedcode.rex`, `rexxcheck.rex` | The Rexx Parser and Highlighter (part of ooRexx since r13570, RFE #878), as ooRexx installs it: `::requires "parser.cls"` works. |
 | `samples/` | ooRexx's samples (the test suite looks for them at `.RexxInfo~executable/../samples`). |
 
 Running `build.sh` again over the same work directory reuses the
@@ -466,11 +470,10 @@ reads the trace through `.TraceObject~notify`, which gets each object complete;
 `TRACE` alone on Windows passes (run 44562554943), and on Linux three of three.
 `windows-suite.yml` defaults to it.
 
-Endive's WASI reads files' attributes through a view Windows does not have
-(`"unix:*"`), and every `stat` failed there; `host/.../WinWasi.java` replaces its
-three functions that need it on Windows (reported: bytecodealliance/endive#280;
-the fix, bytecodealliance/endive#282, is checked on Windows by
-`.github/workflows/windows-endive.yml`, with WinWasi off: `-Drexxjvm.winwasi=false`).
+Endive 1.2.0's WASI read files' attributes through a view Windows does not have
+(`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
+(reported as bytecodealliance/endive#280, fixed by #282), the launcher replaced its
+three functions that need it on Windows (`WinWasi`, gone with 1.3.0).
 The warm JVM works on Windows too: `rexxjs.exe` (`client/rexxjs_win.c`, built
 with MinGW-w64: `x86_64-w64-mingw32-gcc -O2 -municode -o rexxjs.exe
 client/rexxjs_win.c -lws2_32 -static`; not built by `build.sh` yet, the
@@ -499,17 +502,16 @@ JVM's warm-up in it), 4.1–4.2 M over 26 s (`averaging=800`; Java 25: about 10%
 more); natively, ooRexx r13346 runs it at 9.7–10.7 M on the same machine.
 Four things got it there from 0.56 M (02–04/11/2026):
 
-- **The compiler, patched** (`host/chicory-patch/`, written for Chicory 1.7.5;
-  Endive 1.2.0's compiler has the same two constants). The runtime translates
+- **The compiler's indirect-call dispatch in smaller methods** (our patch to
+  Chicory 1.7.5's and Endive 1.2.0's compiler until Endive 1.3.0, which does it itself:
+  bytecodealliance/endive#277). The runtime translates
   the module to JVM bytecode, and HotSpot never JIT-compiles a method over
   8,000 bytes of bytecode. Chicory 1.7.5 and Endive 1.2.0 dispatch indirect calls (every C++
   virtual call) through one `switch` per function signature with up to 1,024
   cases, over that limit: those methods ran interpreted for ever. The patch
-  lowers two constants of the compiler (1,024 to 128, 4,096 to 512);
-  `scripts/endive-compiler.sh` (run by `build.sh`) installs it in the local
-  Maven repository as `run.endive:compiler:1.2.0-orx1`, from the
-  official jar, which is not touched. 0.63 to 1.88 M (with Chicory). Reported to
-  Endive (bytecodealliance/endive#273), which means to fix it.
+  lowered two constants of the compiler (1,024 to 128, 4,096 to 512): 0.63 to
+  1.88 M (with Chicory). Reported to Endive (bytecodealliance/endive#273); since
+  1.3.0 Endive sizes the dispatch from its `hugeMethodLimit`, and the patch is gone.
 - **`FlatMemory`**: the linear memory as one flat block outside the heap (see
   "Threads and their stacks"), with `sun.misc.Unsafe`. JDK 24 and later warn
   about it on its first use (JEP 498), unless the JVM is started with
@@ -618,13 +620,12 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `scripts/endive-compiler.sh` | Installs Endive's compiler with the patch of `host/chicory-patch/` in the local Maven repository (`build.sh` runs it). |
 | `0001-wasi-on-top-of-oorexxwasm-0001.patch` | The WASI patch (three files, what is WASI's alone), applied on top of `oorexxwasm`'s `patches/0001-wasm-generic-layer.patch`, the layer common to every WebAssembly build. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `oorexxwasm`'s `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
-| `host/` | The Java launcher (Maven; Endive's WASI, shared memory, and `thread-spawn`; the `embedded` profile builds `rexxj.jar` with the interpreter translated at build time; `FlatMemory`, the linear memory; `chicory-patch/`, the patch to Endive's (formerly Chicory's) compiler, README "Speed"). |
+| `host/` | The Java launcher (Maven; Endive's WASI, shared memory, and `thread-spawn`; the `embedded` profile builds `rexxj.jar` with the interpreter translated at build time; `FlatMemory`, the linear memory). |
 | `tests/` | Small test programs (`hello.rex`, `conc.rex`, `err.rex`, `sys.rex`, `cmd.rex`, `rxapi.rex`, `t.cpp`); `embed/`, the embedded mode's tests; `jni/`, the mini-JNI's; `bsf/`, BSF4ooRexx's; `jsr223/`, a Java program hosting Rexx through JSR-223; `windows/`, the checks the Windows CI job runs. |
 | `docs/` | Reports and designs (`java-from-rexx-design.md`: Java from Rexx and Rexx from Java). |
 | `prototypes/` | Experiments that are not part of the build (`threads/`: Java threads entering the module; `memory-bench/`: the linear memory with `Unsafe` and with `java.lang.foreign`, standalone). |
