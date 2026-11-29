@@ -478,6 +478,9 @@ On ooRexx r13690 with test/trunk r13690 and Endive 1.3.0, without `WinWasi` (27/
 `TEST_COMMAND_CD_TILDE_HOME_UNSET`) is for Unix and runs here because the module is a
 Unix to Rexx: on Windows the launcher sets the module's `HOME` from `USERPROFILE`, and
 `cd ~` goes to cmd.exe.
+On ooRexx r13704 with test/trunk r13682 (29/11/2026,
+`results/suite-jvm-r13704-windows-java25-server.csv`, run 46265813245): the same
+**416 of 429**, 25,921 tests, 33 failures, 2 errors, the same thirteen groups.
 
 Endive 1.2.0's WASI read files' attributes through a view Windows does not have
 (`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
