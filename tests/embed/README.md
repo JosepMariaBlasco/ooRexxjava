@@ -19,7 +19,7 @@ env -u JAVA_TOOL_OPTIONS java -cp $D/rexxj.jar:out EmbedTest [threads] [calls]
 # from the repository's root (or -Dtest.dir=<this directory>)
 ```
 
-Result (27/11/2026, ooRexx r13690, Endive 1.3.0, Java 21): `ALL OK (53 checks)`.
+Result (29/11/2026, ooRexx r13704, Endive 1.3.0, Java 21): `ALL OK (53 checks)`.
 Before (02/11/2026, compiled machine, Java 21, 2 cores): `ALL OK (41
 checks)`; start-up and first instance 0.6 s; 8 threads × 100 calls at once,
 1.9 ms per call; 500 calls in a row from one thread, 0.9 ms per call; 20

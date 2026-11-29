@@ -9,7 +9,7 @@ mkdir -p "$WORK" && cd "$WORK"
 W=$WORK/wasi-sdk-34.0-x86_64-linux
 # oorexxwasm's generic WebAssembly layer (its 0001, the only patch a WASI build applies),
 # from a fixed commit (its HEAD moves with the family's revision)
-OOREXXWASM_REV=bc5d66c6bb87106af230093cabd1c5e221a21fbf
+OOREXXWASM_REV=a39d791baad8556c1327fb6b883b2fbc79c9ffc1
 if [ "$(git -C oorexxwasm rev-parse HEAD 2>/dev/null)" != "$OOREXXWASM_REV" ]; then
   rm -rf oorexxwasm && git init -q oorexxwasm
   git -C oorexxwasm fetch -q --depth 1 https://github.com/JosepMariaBlasco/oorexxwasm "$OOREXXWASM_REV"
@@ -27,16 +27,14 @@ if [ "$(cat BSF4ooRexx/.svn-rev 2>/dev/null)" != "$BSF_REV" ]; then
 fi
 # ooRexx's trunk, from a fixed revision; the patches only on a fresh export: applying
 # them again to a patched tree breaks it. An export is no working copy, so CMake cannot
-# read the revision from SVN (it would be 0: .RexxInfo~revision, and the Rexx Parser
-# refuses to load): it is written into CMakeLists.txt's ORX_BLD_LVL
-OOREXX_REV=13690
+# read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
+# as -DORX_BLD_LVL (respected since r13703, #2194)
+OOREXX_REV=13704
 if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   rm -rf oorexx oorexx.tmp
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   (cd oorexx.tmp && patch -p1 -s < ../oorexxwasm/patches/0001-wasm-generic-layer.patch \
-                 && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch" \
-                 && sed -i "s/^set (ORX_BLD_LVL 0)$/set (ORX_BLD_LVL $OOREXX_REV)/" CMakeLists.txt \
-                 && grep -q "^set (ORX_BLD_LVL $OOREXX_REV)$" CMakeLists.txt)
+                 && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch")
   echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
 # the Java launcher (Endive 1.3.0, Chicory's successor)
@@ -82,11 +80,11 @@ sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-thre
 if [ ! -f build/CMakeCache.txt ]; then
   cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF_LIBS" \
-    -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm"
+    -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV"
 fi
 cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF" \
-  -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm"
+  -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV"
 # the objects above reach the link through the linker flags, so CMake does not know
 # rexx depends on them: link it again every time (it takes seconds)
 rm -f build/bin/rexx build/bin/rexximage   # the objects above are no CMake dependency: relink both

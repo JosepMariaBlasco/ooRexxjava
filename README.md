@@ -8,8 +8,8 @@ written in pure Java (no JNI, no native code): the Bytecode Alliance's
 continuation of [Chicory](https://github.com/dylibso/chicory), on which this
 project ran until 03/11/2026.
 
-**Status:** proof of concept (01/11/2026). ooRexx trunk r13690 with Endive 1.3.0
-(since 27/11/2026; r13550 from 19/11/2026, r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
+**Status:** proof of concept (01/11/2026). ooRexx trunk r13704 with Endive 1.3.0
+(since 29/11/2026; r13690 from 27/11/2026, r13550 from 19/11/2026, r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
 below were measured on unless they say otherwise), built
 for `wasm32-wasip1-threads` with wasi-sdk 34, runs on OpenJDK 21 with
 Endive 1.2.0 (Chicory 1.7.5 until 03/11/2026): multithreading (`START`, `GUARD ON WHEN`, `REPLY`),
@@ -120,6 +120,8 @@ for an uncaught thrown condition with a description).
 On ooRexx r13690 with test/trunk r13690 and Endive 1.3.0 (27/11/2026,
 `suite-jvm-r13690-server.csv`): **429 of 429**, 25,921 tests, with the Rexx
 Parser's groups (`extensions/parser`, in ooRexx since r13570-r13573).
+On ooRexx r13704 with test/trunk r13682 (29/11/2026, the family's revision,
+`suite-jvm-r13704-server.csv`): **429 of 429**, 25,921 tests, in 3 minutes.
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,
@@ -154,7 +156,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13690 from SourceForge,
+access (wasi-sdk 34, ooRexx trunk r13704 from SourceForge,
 [`oorexxwasm`](https://github.com/JosepMariaBlasco/oorexxwasm)'s generic
 WebAssembly layer, its `patches/0001-wasm-generic-layer.patch`, from the
 commit `OOREXXWASM_REV` in `build.sh`, BSF4ooRexx's SVN `branches/850` at
