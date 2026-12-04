@@ -132,6 +132,10 @@ tests of rxsock's classes (`socketClass`, from 23 to 30 tests, and
 `AF_LOCAL`: wasi-libc's `AF_INET` is 1, which `socket.cls` reads with the native
 numbers (2 is `AF_INET` on every platform ooRexx runs on). Our WASI patch now gives
 and accepts 2 in rxsock's stems (`rxsock.cpp`, `__wasi__`); both groups pass.
+A build configured from scratch on r13807 also found `tm_gmtoff` in wasi-libc's
+`struct tm` (`HAVE_TM_GMTOFF`), so `TIME('O')` read it, and our `localtime_r` left
+it at 0: `TIME('O')` was 0 in every zone (caught by `tests/windows/run.ps1`'s
+`TZ=America/New_York`). `compat/orx_wasi_stubs.c` now fills it, as natively.
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,

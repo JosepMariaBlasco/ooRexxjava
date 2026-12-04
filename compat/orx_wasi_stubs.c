@@ -57,9 +57,13 @@ static long orx_tz_at(time_t t, int *dst)
 struct tm *localtime_r(const time_t *t, struct tm *tm)
 {
     int dst;
-    time_t local = *t + orx_tz_at(*t, &dst);
+    long offset = orx_tz_at(*t, &dst);
+    time_t local = *t + offset;
     if (gmtime_r(&local, tm) == NULL) return NULL;
     tm->tm_isdst = dst;
+    /* tm_gmtoff (wasi-libc's __tm_gmtoff), as natively: with HAVE_TM_GMTOFF,
+       which CMake finds in wasi-libc's struct tm, TIME('O') reads it */
+    tm->__tm_gmtoff = (int)offset;
     return tm;
 }
 
