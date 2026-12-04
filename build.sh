@@ -29,7 +29,7 @@ fi
 # them again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=13704
+OOREXX_REV=13807
 if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   rm -rf oorexx oorexx.tmp
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp

@@ -1,7 +1,7 @@
 diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
 --- oorexx.ref/CMakeLists.txt
 +++ oorexx/CMakeLists.txt
-@@ -702,8 +702,15 @@
+@@ -703,8 +703,15 @@
              ${build_platform_dir}/verinfo.rc)
     set (platform_rexxapi_libs wsock32)
  else ()
@@ -17,7 +17,7 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
  endif ()
  # Library definition
  if (ORX_WASM)
-@@ -1018,6 +1025,18 @@
+@@ -1019,6 +1026,18 @@
                ${build_extensions_rxsock_dir}/rxsock.cpp
                ${build_extensions_rxsock_dir}/rxsockfn.cpp
                ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)
@@ -36,6 +36,37 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
    endif ()
    set_source_files_properties(${wasm_embedded_package_sources}
                PROPERTIES COMPILE_DEFINITIONS OOREXX_EMBEDDED_PACKAGE)
+diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsock.cpp
+--- oorexx.ref/extensions/rxsock/rxsock.cpp
++++ oorexx/extensions/rxsock/rxsock.cpp
+@@ -293,6 +293,14 @@
+     else
+     {
+         pSockAddr->sin_family = (short) strtol(pszFamily,NULL,10);
++#ifdef __wasi__
++        // the native number of AF_INET (2 on every platform ooRexx runs on);
++        // wasi-libc's is 1, which socket.cls reads as AF_LOCAL
++        if (pSockAddr->sin_family == 2)
++        {
++            pSockAddr->sin_family = AF_INET;
++        }
++#endif
+     }
+ 
+     /*---------------------------------------------------------------
+@@ -339,7 +347,12 @@
+     /*---------------------------------------------------------------
+      * set family
+      *---------------------------------------------------------------*/
++#ifdef __wasi__
++    // AF_INET as its native number (2), not wasi-libc's (1, AF_LOCAL natively)
++    stem.setValue("FAMILY", context->WholeNumber(pSockAddr->sin_family == AF_INET ? 2 : pSockAddr->sin_family));
++#else
+     stem.setValue("FAMILY", context->WholeNumber(pSockAddr->sin_family));
++#endif
+ 
+     /*---------------------------------------------------------------
+      * set port
 diff -ruN oorexx.ref/interpreter/package/PackageManager.cpp oorexx/interpreter/package/PackageManager.cpp
 --- oorexx.ref/interpreter/package/PackageManager.cpp
 +++ oorexx/interpreter/package/PackageManager.cpp
