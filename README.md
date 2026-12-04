@@ -495,6 +495,10 @@ Unix to Rexx: on Windows the launcher sets the module's `HOME` from `USERPROFILE
 On ooRexx r13704 with test/trunk r13682 (29/11/2026,
 `results/suite-jvm-r13704-windows-java25-server.csv`, run 46265813245): the same
 **416 of 429**, 25,921 tests, 33 failures, 2 errors, the same thirteen groups.
+On ooRexx r13807 with test/trunk r13810 (04/12/2026,
+`results/suite-jvm-r13807-windows-java25-server.csv`, run 47377673417): **417 of 440**,
+25,982 tests, 33 failures, 12 errors: the same thirteen groups, and ooSockets' ten
+(not in `dist/`, as on Linux).
 
 Endive 1.2.0's WASI read files' attributes through a view Windows does not have
 (`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
