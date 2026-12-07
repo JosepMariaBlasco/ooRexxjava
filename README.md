@@ -506,6 +506,10 @@ On ooRexx r13807 with test/trunk r13810 (04/12/2026,
 `results/suite-jvm-r13807-windows-java25-server.csv`, run 47377673417): **417 of 440**,
 25,982 tests, 33 failures, 12 errors: the same thirteen groups, and ooSockets' ten
 (not in `dist/`, as on Linux).
+On ooRexx r13843 with test/trunk r13844 (07/12/2026,
+`results/suite-jvm-r13843-windows-java25-server.csv`, run 47801488164): **418 of 440**,
+25,930 tests, 25 failures, 12 errors: twelve of the thirteen groups (`SysUnix`, a Unix
+group, no longer runs under `JAVA`) and ooSockets' ten.
 
 Endive 1.2.0's WASI read files' attributes through a view Windows does not have
 (`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
