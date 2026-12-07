@@ -1,0 +1,355 @@
+# ooRexx built natively on Windows, and its test suite, with or without a
+# change that is not in SVN yet.
+#
+# Builds ooRexx on windows-latest from SVN (main/trunk at a revision, MSVC)
+# and runs the official suite (test/trunk at the same revision), one process
+# per test group.  With a patch to main/trunk, to test/trunk or both (files
+# of this repository, made with `svn diff` or `git diff`), it also builds and
+# runs with the change, and compares, group by group:
+#
+#   base        ooRexx as it is, the suite as it is
+#   again       the same once more: what differs from base is noise
+#   change      ooRexx with main_patch, the suite with test_patch
+#   tests-only  (both patches given) ooRexx as it is, the suite with
+#               test_patch: the new tests without the fix
+#
+# Each run has a runner, a build and a copy of the suite of its own.  The
+# job "compare" fails if a group is worse with the change than in both runs
+# without it.  This file needs nothing else from the repository but the
+# patches.
+#
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/windows-native.yml/dispatches \
+#     -f ref=main -f 'inputs[rev]=13831' -f 'inputs[main_patch]=patches/x/main.patch' \
+#     -f 'inputs[test_patch]=patches/x/test.patch' -f 'inputs[first]=ole/OLEObject'
+name: windows-native
+
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: Revision of ooRexx's SVN repository (main/trunk and test/trunk), or HEAD
+        type: string
+        default: 'HEAD'
+      main_patch:
+        description: A patch to main/trunk (a file of this repository), or nothing
+        type: string
+        default: ''
+      test_patch:
+        description: A patch to test/trunk (a file of this repository), or nothing
+        type: string
+        default: ''
+      first:
+        description: Test groups to run first, by themselves (a regular expression on their paths), or nothing
+        type: string
+        default: ''
+      suite:
+        description: Run the suite
+        type: boolean
+        default: true
+      pattern:
+        description: Only the suite's groups matching this regular expression
+        type: string
+        default: '.'
+      program:
+        description: A Rexx program of this repository to run with each build, or nothing
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # The Windows runners have no svn: the sources come from Linux.
+  sources:
+    runs-on: ubuntu-latest
+    # Debian's packages: ubuntu.com's archives cannot always be reached
+    # from the runners.
+    container: debian:bookworm
+    timeout-minutes: 30
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+      rev: ${{ steps.plan.outputs.rev }}
+    env:
+      REV: ${{ inputs.rev }}
+      MAIN_PATCH: ${{ inputs.main_patch }}
+      TEST_PATCH: ${{ inputs.test_patch }}
+      PROGRAM: ${{ inputs.program }}
+      SVN: https://svn.code.sf.net/p/oorexx/code-0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          for try in 1 2 3; do
+            timeout 300 apt-get update -qq > /dev/null &&
+              timeout 300 apt-get install -y -qq subversion patch ca-certificates > /dev/null && break
+            sleep 20
+          done
+          svn --version --quiet
+      - name: Export main/trunk and test/trunk, apply the patches to copies
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $REV =~ ^([0-9]+|HEAD)$ ]] || { echo "bad revision: $REV"; exit 1; }
+          for f in "$MAIN_PATCH" "$TEST_PATCH" "$PROGRAM"; do
+            [ -z "$f" ] && continue
+            [[ $f =~ ^[A-Za-z0-9._/-]+$ && $f != *..* && $f != /* && -f $f ]] || { echo "no such file here: $f"; exit 1; }
+          done
+          [ "$REV" = HEAD ] && REV=$(svn info "$SVN" --show-item revision)
+          # An export is not a working copy, so the build would call itself
+          # revision 0 (and the Rexx Parser that comes with ooRexx refuses to
+          # load on r0): the build gets the revision a checkout would show.
+          LVL=$(svn info -r "$REV" "$SVN/main/trunk" --show-item last-changed-revision)
+          echo "revision $REV, build level $LVL"
+          S=$PWD/_src; mkdir -p "$S/tools"
+          echo "$LVL" > "$S/tools/level.txt"
+          svn export -q -r "$REV" "$SVN/main/trunk" "$S/main-clean"
+          svn export -q -r "$REV" "$SVN/test/trunk" "$S/suite-plain"
+          # CMake takes -DORX_BLD_LVL since r13703; before, it is written in
+          sed -i "s/^set (ORX_BLD_LVL 0)/set (ORX_BLD_LVL $LVL)/" "$S/main-clean/CMakeLists.txt"
+          apply() {   # apply DIR PATCH: an svn diff (-p0) or a git diff (-p1)
+            local p
+            for p in 0 1; do
+              if patch -p$p -d "$1" --dry-run -f -s < "$2" > /dev/null 2>&1; then
+                patch -p$p -d "$1" -f < "$2"; return
+              fi
+            done
+            echo "$2 does not apply to revision $REV:"; patch -p0 -d "$1" --dry-run -f < "$2" || true; exit 1
+          }
+          build=clean; suite=plain
+          if [ -n "$MAIN_PATCH" ]; then
+            cp -a "$S/main-clean" "$S/main-patched"; apply "$S/main-patched" "$MAIN_PATCH"; build=patched
+          fi
+          if [ -n "$TEST_PATCH" ]; then
+            cp -a "$S/suite-plain" "$S/suite-patched"; apply "$S/suite-patched" "$TEST_PATCH"; suite=patched
+          fi
+          if [ -n "$PROGRAM" ]; then mkdir "$S/program" && cp "$PROGRAM" "$S/program/"; fi
+          run() { printf '{"name":"%s","build":"%s","suite":"%s"}' "$@"; }
+          runs="[$(run base clean plain)"
+          if [ $build$suite != cleanplain ]; then
+            runs="$runs,$(run again clean plain),$(run change $build $suite)"
+            [ $build$suite = patchedpatched ] && runs="$runs,$(run tests-only clean patched)"
+          fi
+          echo "runs=$runs]" >> "$GITHUB_OUTPUT"; echo "rev=$REV" >> "$GITHUB_OUTPUT"
+          echo "$runs]"
+
+          # The suite's runner: one process per test group, so that a crash
+          # or a hang loses that group only, and a line of CSV for each.
+          cat > "$S/tools/run-suite.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # run-suite.sh REXX SUITE OUT [JOBS=2] [TIMEOUT=300] [PATTERN=.]
+          #   REXX     the interpreter, with its path
+          #   SUITE    a copy of test/trunk that no other run has used: a test
+          #            that fails may leave files behind that make others fail
+          #   OUT      results.csv (group,status,ran,assertions,failures,errors,
+          #            seconds; status: ok | fail | timeout | noresult) and logs/
+          #   PATTERN  only the groups whose path matches (grep -E)
+          # A queue per directory, JOBS queues at a time: tests write files
+          # next to themselves.  The Windows SysFileTree group joins the queue
+          # of rexxutil/, whose SysFileTree group runs the same tests, one of
+          # them on a file of the current directory.  The groups of $SERIAL
+          # share state through rxapi: they run last, one after another.
+          set -u
+          REXX=${1:?}; SUITE=${2:?}; OUT=${3:?}; JOBS=${4:-2}; TMO=${5:-300}; PAT=${6:-.}
+          [[ $REXX == */* && $REXX != /* ]] && REXX=$(cd "$(dirname "$REXX")" && pwd)/$(basename "$REXX")
+          SERIAL=${SERIAL:-'API/classic/CLASSIC|API/oo/FUNCTION|rexxutil/Macrospace'}
+          mkdir -p "$OUT/logs"; OUT=$(cd "$OUT" && pwd)
+          cd "$SUITE" || exit 1
+          TOOLS=$(dirname "$(command -v timeout)")
+          # The tests' commands must be the system's: in Git Bash on Windows,
+          # find and sort would be GNU's (ADDRESS.testGroup pipes through
+          # Windows' find /v).
+          TESTPATH=$PWD:$PWD/framework:$(dirname "$REXX"):$PATH
+          [ -n "${SYSTEMROOT:-}" ] && TESTPATH=$(cygpath -u "$SYSTEMROOT")/System32:$TESTPATH
+          export REXX OUT TMO TOOLS TESTPATH
+          find ooRexx -name '*.testGroup' | grep -E "$PAT" | sort > "$OUT/all.txt"
+          grep -vE "$SERIAL" "$OUT/all.txt" > "$OUT/groups.txt"
+          grep -E "$SERIAL" "$OUT/all.txt" > "$OUT/serial.txt"
+          one() {
+            g=$1; log="$OUT/logs/${g//\//_}.log"; t0=$(date +%s)
+            # stdin empty: some tests depend on what it is, and a command that
+            # a test runs must not read the list of groups (cmd.exe does)
+            "$TOOLS/timeout" -k 10 "$TMO" "$TOOLS/env" PATH="$TESTPATH" "$REXX" testOORexx.rex \
+              -R "$(dirname "$g")" -f "$(basename "$g" .testGroup)" -U ${SUITE_OPTIONS:-} > "$log" 2>&1 < /dev/null
+            rc=$?; t1=$(date +%s)
+            ran=$(grep -m1 '^Tests ran:' "$log" | awk '{print $3}')
+            asr=$(grep -m1 '^Assertions:' "$log" | awk '{print $2}')
+            fl=$(grep -m1 '^Failures:' "$log" | awk '{print $2}')
+            er=$(grep -m1 '^Errors:' "$log" | awk '{print $2}')
+            if [ $rc = 124 ] || [ $rc = 137 ]; then st=timeout
+            elif [ -z "$ran" ]; then st=noresult; echo "exit status $rc" >> "$log"
+            elif [ "${fl:-0}" = 0 ] && [ "${er:-0}" = 0 ]; then st=ok
+            else st=fail; fi
+            echo "$g,$st,${ran:-},${asr:-},${fl:-},${er:-},$((t1-t0))"
+          }
+          queue() { grep "^$1 " "$OUT/queues.txt" | cut -d' ' -f2 | while read -r g; do one "$g"; done; }
+          export -f one queue
+          echo "group,status,ran,assertions,failures,errors,seconds" > "$OUT/results.csv"
+          while read -r g; do
+            q=${g%/*}; [[ $g == */rexxutil/platform/windows/SysFileTree.testGroup ]] && q=${q%/platform/windows}
+            echo "$q $g"
+          done < "$OUT/groups.txt" > "$OUT/queues.txt"
+          cut -d' ' -f1 "$OUT/queues.txt" | sort -u | xargs -P "$JOBS" -I{} bash -c 'queue "$@"' _ {} >> "$OUT/results.csv"
+          while read -r g; do one "$g"; done < "$OUT/serial.txt" >> "$OUT/results.csv"
+          awk -F, 'NR>1{n++; s[$2]++; ran+=$3; f+=$5; e+=$6} END{printf "groups %d:", n; for(k in s) printf " %s=%d", k, s[k]; printf " | tests %d failures %d errors %d\n", ran, f, e}' "$OUT/results.csv"
+          EOF
+          tar -C "$S" -czf sources.tar.gz .
+          ls -la sources.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sources
+          path: sources.tar.gz
+          retention-days: 1
+
+  windows:
+    needs: sources
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.sources.outputs.runs) }}
+    name: ${{ matrix.run.name }}
+    env:
+      BUILD: ${{ matrix.run.build }}
+      SUITE: ${{ matrix.run.suite }}
+      FIRST: ${{ inputs.first }}
+      PATTERN: ${{ inputs.pattern }}
+      PROGRAM: ${{ inputs.program }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sources
+      - name: Unpack
+        shell: bash
+        run: |
+          # a short path: tests build names up to the path limit from it
+          d=${RUNNER_TEMP:0:1}
+          echo "W=$d:\\w" >> "$GITHUB_ENV"; W=/${d,,}/w; echo "WB=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W/in" "$W/out" && tar -C "$W/in" -xzf sources.tar.gz
+          mv "$W/in/main-$BUILD" "$W/oorexx"; mv "$W/in/suite-$SUITE" "$W/suite"; mv "$W/in/tools" "$W/tools"
+          [ -d "$W/in/program" ] && mv "$W/in/program" "$W/program"
+          # the groups run first get a copy of their own (same length of name)
+          [ -n "$FIRST" ] && cp -a "$W/suite" "$W/first"
+          rm -rf "$W/in"; ls "$W"
+      - name: Build ooRexx (MSVC)
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VSDIR=%%i
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set /p LVL=<%W%\tools\level.txt
+          set GEN=Ninja
+          where ninja >nul 2>&1 || set GEN=NMake Makefiles
+          mkdir %W%\build && cd /d %W%\build || exit /b 1
+          cmake -G "%GEN%" -DCMAKE_BUILD_TYPE=Release -DBUILD_DOCS=OFF -DORX_BLD_LVL=%LVL% ..\oorexx > cmake.log 2>&1
+          if errorlevel 1 ( type cmake.log & exit /b 1 )
+          cmake --build . > make.log 2>&1
+          if errorlevel 1 ( powershell -Command "Get-Content make.log -Tail 80" & exit /b 1 )
+          echo %GEN%
+          bin\rexx.exe -v
+      - name: The interpreter
+        shell: bash
+        run: |
+          echo "$W\\build\\bin" >> "$GITHUB_PATH"
+          cp "$WB/build/cmake.log" "$WB/build/make.log" "$WB/out/"
+          "$WB/build/bin/rexx.exe" -e 'parse source s; say s; say .RexxInfo~platform SysVersion()'
+      - name: The program
+        if: inputs.program != ''
+        shell: bash
+        run: |
+          cd "$WB/program"
+          timeout -k 10 300 rexx.exe "$(basename "$PROGRAM")" < /dev/null > "$WB/out/program.log" 2>&1 || echo "exit status $?" >> "$WB/out/program.log"
+          cat "$WB/out/program.log"
+      - name: The groups to run first
+        if: inputs.first != ''
+        shell: bash
+        run: |
+          bash "$WB/tools/run-suite.sh" "$WB/build/bin/rexx.exe" "$WB/first" "$WB/out/first" "$(nproc)" 300 "$FIRST"
+          cat "$WB/out/first/results.csv"
+      - name: The suite
+        if: inputs.suite
+        shell: bash
+        run: |
+          bash "$WB/tools/run-suite.sh" "$WB/build/bin/rexx.exe" "$WB/suite" "$WB/out/suite" "$(nproc)" 300 "$PATTERN"
+          grep -v ',ok,' "$WB/out/suite/results.csv" || true
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: run-${{ matrix.run.name }}
+          path: ${{ env.W }}\out
+          if-no-files-found: ignore
+
+  compare:
+    needs: [sources, windows]
+    if: always() && needs.sources.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REV: ${{ needs.sources.outputs.rev }}
+      MAIN_PATCH: ${{ inputs.main_patch }}
+      TEST_PATCH: ${{ inputs.test_patch }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: run-*
+          path: runs
+      - name: Compare
+        shell: bash    # with pipefail: the script's status is the step's
+        run: |
+          python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import csv, os, sys
+          names = ['base', 'again', 'change', 'tests-only']
+          def load(run, part):
+              try:
+                  return {r['group']: r for r in csv.DictReader(open('runs/run-%s/%s/results.csv' % (run, part)))}
+              except OSError:
+                  return None
+          key = lambda r: (r['status'], r['ran'], r['failures'], r['errors']) if r else None
+          show = lambda r: '%s, %s tests, %s failures, %s errors' % key(r) if r else 'not run'
+          bad = lambda r: int(r['failures'] or 0) + int(r['errors'] or 0) if r['status'] in ('ok', 'fail') else 10**9
+          e = os.environ
+          print('## ooRexx r%s on Windows%s%s\n' % (e['REV'],
+                ', main/trunk with `%s`' % e['MAIN_PATCH'] if e['MAIN_PATCH'] else '',
+                ', test/trunk with `%s`' % e['TEST_PATCH'] if e['TEST_PATCH'] else ''))
+          worse = []
+          for part, title in (('first', 'The groups run first'), ('suite', 'The suite')):
+              runs = {n: load(n, part) for n in names}
+              runs = {n: d for n, d in runs.items() if d is not None}
+              if not runs: continue
+              print('### %s\n\n| run | groups | passing | tests | failures | errors |\n|---|---:|---:|---:|---:|---:|' % title)
+              for n, d in runs.items():
+                  print('| %s | %d | %d | %d | %d | %d |' % (n, len(d), sum(r['status'] == 'ok' for r in d.values()),
+                        sum(int(r['ran'] or 0) for r in d.values()), sum(int(r['failures'] or 0) for r in d.values()),
+                        sum(int(r['errors'] or 0) for r in d.values())))
+              print()
+              def table(text, groups):
+                  print(text + '\n\n| group | ' + ' | '.join(runs) + ' |\n|---|' + '---|' * len(runs))
+                  for g in groups:
+                      print('| %s | %s |' % (g, ' | '.join(show(d.get(g)) for d in runs.values())))
+                  print()
+              groups = sorted(set().union(*runs.values()))
+              a, a2, c = runs.get('base'), runs.get('again'), runs.get('change')
+              if a is None or a2 is None or c is None:
+                  if e['MAIN_PATCH'] or e['TEST_PATCH']:
+                      print('**A run is missing: nothing to compare.**\n'); worse.append(part)
+                  notok = [g for g in groups if any(d.get(g) and d[g]['status'] != 'ok' for d in runs.values())]
+                  if notok: table('Not passing:', notok)
+                  continue
+              noise = [g for g in groups if key(a.get(g)) != key(a2.get(g))]
+              diff = [g for g in groups if key(c.get(g)) not in (key(a.get(g)), key(a2.get(g)))]
+              w = [g for g in diff if c.get(g) is None or
+                   all(bad(c[g]) > (bad(r[g]) if r.get(g) else 0) for r in (a, a2))]
+              if noise: table('Differ between the two runs without the change (noise):', noise)
+              if w: table('**Worse with the change than in both runs without it:**', w)
+              rest = [g for g in diff if g not in w]
+              if rest: table('Differ with the change from both runs without it, and are not worse:', rest)
+              if not diff: print('**With the change, every group is as in a run without it: the same status, tests, failures and errors.**\n')
+              t = runs.get('tests-only')
+              if t is not None:
+                  only = [g for g in groups if key(t.get(g)) != key(c.get(g))]
+                  if only: table('The changed suite without the change to ooRexx (tests-only) against with it (change):', only)
+                  else: print('The changed suite gives the same with and without the change to ooRexx.\n')
+              worse += w
+          sys.exit(1 if worse else 0)
+          EOF
