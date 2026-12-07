@@ -51,7 +51,7 @@ on:
         type: string
         default: '.'
       program:
-        description: A Rexx program of this repository to run with each build, or nothing
+        description: Rexx programs of this repository to run with each build, separated by spaces (a directory is copied whole, not run), or nothing
         type: string
         default: ''
 
@@ -91,9 +91,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ $REV =~ ^([0-9]+|HEAD)$ ]] || { echo "bad revision: $REV"; exit 1; }
-          for f in "$MAIN_PATCH" "$TEST_PATCH" "$PROGRAM"; do
+          here() { [[ $1 =~ ^[A-Za-z0-9._/-]+$ && $1 != *..* && $1 != /* && $1 != . && $1 != ./ ]]; }
+          for f in "$MAIN_PATCH" "$TEST_PATCH"; do
             [ -z "$f" ] && continue
-            [[ $f =~ ^[A-Za-z0-9._/-]+$ && $f != *..* && $f != /* && -f $f ]] || { echo "no such file here: $f"; exit 1; }
+            here "$f" && [ -f "$f" ] || { echo "no such file here: $f"; exit 1; }
+          done
+          for f in $PROGRAM; do
+            here "$f" && [ -e "$f" ] || { echo "no such file or directory here: $f"; exit 1; }
           done
           [ "$REV" = HEAD ] && REV=$(svn info "$SVN" --show-item revision)
           # An export is not a working copy, so the build would call itself
@@ -123,7 +127,8 @@ jobs:
           if [ -n "$TEST_PATCH" ]; then
             cp -a "$S/suite-plain" "$S/suite-patched"; apply "$S/suite-patched" "$TEST_PATCH"; suite=patched
           fi
-          if [ -n "$PROGRAM" ]; then mkdir "$S/program" && cp "$PROGRAM" "$S/program/"; fi
+          # the programs keep their paths, so that one can call another
+          if [ -n "$PROGRAM" ]; then mkdir "$S/program" && cp -a --parents $PROGRAM "$S/program/"; fi
           run() { printf '{"name":"%s","build":"%s","suite":"%s"}' "$@"; }
           runs="[$(run base clean plain)"
           if [ $build$suite != cleanplain ]; then
@@ -253,12 +258,21 @@ jobs:
           echo "$W\\build\\bin" >> "$GITHUB_PATH"
           cp "$WB/build/cmake.log" "$WB/build/make.log" "$WB/out/"
           "$WB/build/bin/rexx.exe" -e 'parse source s; say s; say .RexxInfo~platform SysVersion()'
-      - name: The program
+      - name: The programs
         if: inputs.program != ''
         shell: bash
+        # Each program has five minutes; the step, twenty.  Neither helps if
+        # a program takes the machine with it (SysShutDownSystem()): then
+        # the job waits for its own limit.
+        timeout-minutes: 20
         run: |
-          cd "$WB/program"
-          timeout -k 10 300 rexx.exe "$(basename "$PROGRAM")" < /dev/null > "$WB/out/program.log" 2>&1 || echo "exit status $?" >> "$WB/out/program.log"
+          for p in $PROGRAM; do
+            [ -f "$WB/program/$p" ] || continue
+            echo "=== $p" >> "$WB/out/program.log"
+            ( cd "$WB/program/$(dirname "$p")" &&
+              timeout -k 10 300 rexx.exe "$(basename "$p")" < /dev/null >> "$WB/out/program.log" 2>&1 ) ||
+              echo "exit status $?" >> "$WB/out/program.log"
+          done
           cat "$WB/out/program.log"
       - name: The groups to run first
         if: inputs.first != ''
