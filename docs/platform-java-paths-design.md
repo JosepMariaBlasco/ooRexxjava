@@ -8,7 +8,10 @@ line, and `.File~separator`/`~pathSeparator` as methods. Every answer is
 still Unix's, so nothing changes yet (the suite on Linux: the same
 groups, tests and failures). Not done: `.endOfLine` (kept in the image)
 and the end of line that streams write (`SysFile`'s `putLine`): they go
-together, with CRLF, when `SysFile` is taken.** It follows
+together, with CRLF, when `SysFile` is taken. The baseline is taken
+(`tests/probe/names.rex`, `results/names/`): on Linux rexxj and native
+ooRexx answer the same, line for line; on Windows 376 of 586 lines
+differ.** It follows
 `docs/platform-java-inventory.md` (step 1 is done: the build goes through
 `platform/java`). The aim (the user, 7/12/2026): on a Windows host, paths
 indistinguishable from native ooRexx's on Windows, as far as possible; on
