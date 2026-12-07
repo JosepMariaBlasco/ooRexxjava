@@ -8,8 +8,8 @@ written in pure Java (no JNI, no native code): the Bytecode Alliance's
 continuation of [Chicory](https://github.com/dylibso/chicory), on which this
 project ran until 03/11/2026.
 
-**Status:** proof of concept (01/11/2026). ooRexx trunk r13807 with Endive 1.3.0
-(since 04/12/2026; r13704 from 29/11/2026, r13690 from 27/11/2026, r13550 from 19/11/2026, r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
+**Status:** proof of concept (01/11/2026). ooRexx trunk r13843 with Endive 1.3.0
+(since 07/12/2026; r13807 from 04/12/2026, r13704 from 29/11/2026, r13690 from 27/11/2026, r13550 from 19/11/2026, r13545 from 18/11/2026, r13535 from 17/11/2026, r13532 earlier that day, r13514 from 15/11/2026, r13398 from 06/11/2026, r13389 earlier that day; r13381 from 05/11/2026, r13358 from 03/11/2026 and r13346 before, which the figures
 below were measured on unless they say otherwise), built
 for `wasm32-wasip1-threads` with wasi-sdk 34, runs on OpenJDK 21 with
 Endive 1.2.0 (Chicory 1.7.5 until 03/11/2026): multithreading (`START`, `GUARD ON WHEN`, `REPLY`),
@@ -136,6 +136,13 @@ A build configured from scratch on r13807 also found `tm_gmtoff` in wasi-libc's
 `struct tm` (`HAVE_TM_GMTOFF`), so `TIME('O')` read it, and our `localtime_r` left
 it at 0: `TIME('O')` was 0 in every zone (caught by `tests/windows/run.ps1`'s
 `TZ=America/New_York`). `compat/orx_wasi_stubs.c` now fills it, as natively.
+On ooRexx r13843 with test/trunk r13844 (07/12/2026, `suite-jvm-r13843-server.csv`):
+**430 of 440**, 25,930 tests, 0 failures; ooSockets' ten groups, as before. Since this
+revision `PARSE SOURCE` and `.RexxInfo~platform` say **`JAVA`** (they said `WASI`): the
+interpreter asks its host for the name (`orxWasmPlatformName()`, oorexxwasm's 0001;
+ours is in `compat/orx_wasi_host.c`). test/trunk r13844 knows `JAVA` as a hosted
+system and leaves it out of `restrictOS("UNIX")`, so four groups that passed here no
+longer run (`SysUnix` 30 tests, `SysGetMessage` 19, `rxapi` 4, `tilde` 1).
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,
@@ -170,7 +177,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13807 from SourceForge,
+access (wasi-sdk 34, ooRexx trunk r13843 from SourceForge,
 [`oorexxwasm`](https://github.com/JosepMariaBlasco/oorexxwasm)'s generic
 WebAssembly layer, its `patches/0001-wasm-generic-layer.patch`, from the
 commit `OOREXXWASM_REV` in `build.sh`, BSF4ooRexx's SVN `branches/850` at

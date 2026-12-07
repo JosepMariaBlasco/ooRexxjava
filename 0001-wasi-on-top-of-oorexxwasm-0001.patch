@@ -1,7 +1,7 @@
 diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
 --- oorexx.ref/CMakeLists.txt
 +++ oorexx/CMakeLists.txt
-@@ -703,8 +703,15 @@
+@@ -717,8 +717,15 @@
              ${build_platform_dir}/verinfo.rc)
     set (platform_rexxapi_libs wsock32)
  else ()
@@ -17,7 +17,7 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
  endif ()
  # Library definition
  if (ORX_WASM)
-@@ -1019,6 +1026,18 @@
+@@ -1033,6 +1040,18 @@
                ${build_extensions_rxsock_dir}/rxsock.cpp
                ${build_extensions_rxsock_dir}/rxsockfn.cpp
                ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)

@@ -73,6 +73,13 @@ int orxWasmLibraryDirectory(char *buf, int size)
     return rxj_library_directory(buf, size);
 }
 
+/* PARSE SOURCE and .RexxInfo~platform: who runs the interpreter. This module
+   imports the JVM host's functions (rexxj), so it runs nowhere else. */
+const char *orxWasmPlatformName(void)
+{
+    return "JAVA";
+}
+
 /* The real process ids (libwasi-emulated-getpid's getpid() is a constant:
    every process would be the same session of the shared API server). */
 pid_t getpid(void)
