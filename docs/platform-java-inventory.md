@@ -23,7 +23,7 @@ from it (`common/`, `interpreter/`, `rexxapi/client|common|server/`,
 there. Today 3 lines name `platform/unix` directly and 6
 `platform/windows`.
 
-The `unix` platform is 56 files, 17,169 lines. The two patches touch 14
+The `unix` platform is 56 files, 17,169 lines. The two patches touch 17
 of them: 0001 changes 941 lines (three of the files are new), ours 123.
 
 ## What a platform decides at compile time, and `JAVA` must decide at run time
@@ -64,7 +64,7 @@ interpreter's plumbing; nothing of the host's system in them). About
 
 **B. The host's system: these ask Java** (the JVM does each system's
 work: `java.nio.file`, `ProcessBuilder`, the system properties). About
-8,000 lines today.
+9,000 lines today.
 
 | File | Lines | What changes |
 |---|---:|---|
