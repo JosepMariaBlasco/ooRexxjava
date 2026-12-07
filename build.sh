@@ -37,6 +37,10 @@ if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
                  && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch")
   echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
+# the JAVA platform (platform/java, which our patch has CMake use): a mirror of
+# platform/unix, then this repository's own files (platform/java/); every time, so
+# that a change to one of them reaches the tree
+"$HERE/scripts/platform-java.sh" oorexx
 # the Java launcher (Endive 1.3.0, Chicory's successor)
 (cd "$HERE/host" && "$HERE/scripts/mvn22.sh" -q -B clean package -DskipTests)
 JAR=$HERE/host/target/rexxjvm-0.1.jar
@@ -52,7 +56,7 @@ C=$HERE/compat
 EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
 CF="-isystem $C -include $C/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/unix \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/java \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
 # with the JDK's own jni.h (the JDK that builds the launcher) and compat/jni's jni_md.h
@@ -64,7 +68,7 @@ JNI_INCLUDE=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/inclu
 BSF_CC=BSF4ooRexx/bsf4oorexx.dev/source_cc/BSF4ooRexx.cc
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 -std=gnu++11 $CF -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DUNIX -DLINUX \
   -Ddlopen=orx_bsf_dlopen -Ddlsym=orx_bsf_dlsym -Ddlerror=orx_bsf_dlerror -w \
-  -I oorexx/api -I oorexx/api/platform/unix -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
+  -I oorexx/api -I oorexx/api/platform/java -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -I "$C/jni" -I "$JNI_INCLUDE" -c "$C/orx_bsf.c" -o bsf-lib.o
 BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "T" && $3 ~ /^Java_/ {printf " -Wl,--export=%s", $3}')
 # -z stack-size: the main thread's C stack, 2 MB (about 26,000 levels of Rexx recursion,

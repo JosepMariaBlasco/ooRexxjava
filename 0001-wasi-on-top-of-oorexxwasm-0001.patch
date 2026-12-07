@@ -1,7 +1,22 @@
 diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
 --- oorexx.ref/CMakeLists.txt
 +++ oorexx/CMakeLists.txt
-@@ -717,8 +717,15 @@
+@@ -215,7 +215,13 @@
+    set (ORX_PLATFORM_DIR platform/windows)
+    set (ORX_IMAGE_OUTPUT_LOCATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+ else ()
+-   set (ORX_PLATFORM_DIR platform/unix)
++   if (ORX_WASI)
++      # ooRexx on the JVM: a platform of its own (made by oorexxjava's
++      # scripts/platform-java.sh; what it has not taken is platform/unix's)
++      set (ORX_PLATFORM_DIR platform/java)
++   else ()
++      set (ORX_PLATFORM_DIR platform/unix)
++   endif ()
+    if (ORX_WASM)
+       # The WASM runtime embeds the image from the executable output directory.
+       set (ORX_IMAGE_OUTPUT_LOCATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+@@ -717,8 +723,15 @@
              ${build_platform_dir}/verinfo.rc)
     set (platform_rexxapi_libs wsock32)
  else ()
@@ -17,7 +32,7 @@ diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
  endif ()
  # Library definition
  if (ORX_WASM)
-@@ -1033,6 +1040,18 @@
+@@ -1033,6 +1046,18 @@
                ${build_extensions_rxsock_dir}/rxsock.cpp
                ${build_extensions_rxsock_dir}/rxsockfn.cpp
                ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)

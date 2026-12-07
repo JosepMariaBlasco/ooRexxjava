@@ -1,6 +1,9 @@
 # `JAVA` as a platform of ooRexx: inventory (7/12/2026)
 
-**Status: an inventory, nothing implemented.** The user's direction
+**Status: step 1 done (7/12/2026): the build uses `platform/java`, a mirror
+of `platform/unix` (`scripts/platform-java.sh`, `platform/java/README.md`);
+`rexx.wasm` and `rexx.img` are byte for byte those of the build before.
+No file taken yet.** The user's direction
 (7/12/2026): ooRexx on a JVM on Windows should be, for paths and as far as
 possible, indistinguishable from native ooRexx on Windows (least
 astonishment); and `JAVA` should be **a platform of ooRexx's, as `unix`

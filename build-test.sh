@@ -32,7 +32,7 @@ FLAGS=(--target=wasm32-wasip1-threads -pthread -O2 -isystem "$C" -include "$C/or
        -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false
        -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN
        -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DWASI -D_GNU_SOURCE
-       -I"$SRC/api" -I"$SRC/api/platform/unix" -I"$BUILD" -I"$SRC/testbinaries")
+       -I"$SRC/api" -I"$SRC/api/platform/java" -I"$BUILD" -I"$SRC/testbinaries")
 # library:source, as in testbinaries/CMakeLists.txt (orxexits has two)
 UNITS="orxfunction:orxfunction.cpp orxmethod:orxmethod.cpp orxclassic:orxclassic.cpp
        orxclassic1:orxclassic1.c orxexits:orxclassicexits.cpp orxexits:orxinstance.cpp
