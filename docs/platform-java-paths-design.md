@@ -1,6 +1,14 @@
 # The JAVA platform, step 2: names of files (design, 7/12/2026)
 
-**Status: a proposal for the user. Nothing implemented.** It follows
+**Status: agreed by the user (7/12/2026): the thin C++ with the JVM
+deciding, and CRLF on a Windows host. Done so far (order 1, in part):
+`SysJavaHost.hpp` and `rexxjvm.Platform` (the host's facts), JAVA's own
+`SysFileSystem.cpp` asking them for the two separators and the end of
+line, and `.File~separator`/`~pathSeparator` as methods. Every answer is
+still Unix's, so nothing changes yet (the suite on Linux: the same
+groups, tests and failures). Not done: `.endOfLine` (kept in the image)
+and the end of line that streams write (`SysFile`'s `putLine`): they go
+together, with CRLF, when `SysFile` is taken.** It follows
 `docs/platform-java-inventory.md` (step 1 is done: the build goes through
 `platform/java`). The aim (the user, 7/12/2026): on a Windows host, paths
 indistinguishable from native ooRexx's on Windows, as far as possible; on

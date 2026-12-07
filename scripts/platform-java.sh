@@ -5,15 +5,12 @@
 #   scripts/platform-java.sh <oorexx source tree>
 #
 # For every .../platform/unix directory of the tree it makes
-# .../platform/java with the same files.  A source or header file there is
-# one line that includes unix's (so what JAVA has not taken yet is trunk's
-# unix code, with its fixes); anything else is copied.  Then the files of
-# this repository's platform/java/ (the same paths, from the tree's root)
-# replace them: those are JAVA's own.
-#
-# A unix source that includes a header by name finds unix's first (the
-# including file's directory), not JAVA's: when a header is taken, take the
-# sources that include it too.
+# .../platform/java with a copy of the same files, made again on every
+# build (so what JAVA has not taken yet is trunk's unix code, with its
+# fixes).  Then the files of this repository's platform/java/ (the same
+# paths, from the tree's root) replace them: those are JAVA's own.  Copies,
+# and not files that include unix's: a source that includes a header by
+# name looks first in its own directory, and must find JAVA's.
 set -eu
 TREE=$1
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,17 +25,12 @@ find . -type d -path '*/platform/unix' | sort | while read -r U; do
   mkdir -p "$J"
   # what unix no longer has, JAVA's mirror drops (its own files come back below)
   (cd "$J" && find . -type f | sort) | while read -r F; do
-    [ -f "$U/$F" ] || rm "$J/$F"
+    [ -f "$U/$F" ] || [ -f "$HERE/platform/java/$J/$F" ] || rm "$J/$F"
   done
   (cd "$U" && find . -type f | sort) | while read -r F; do
     F=${F#./}
     mkdir -p "$J/$(dirname "$F")"
-    case "$F" in
-      *.cpp|*.c|*.hpp|*.h)
-        UP=$(echo "$F" | sed 's|[^/]*/|../|g; s|[^/]*$||')
-        printf '// JAVA has not taken this file: it is the unix platform'"'"'s\n#include "%s../unix/%s"\n' "$UP" "$F" | put "$J/$F" ;;
-      *) put "$J/$F" < "$U/$F" ;;
-    esac
+    put "$J/$F" < "$U/$F"
   done
 done
 if [ -d "$HERE/platform/java" ]; then
