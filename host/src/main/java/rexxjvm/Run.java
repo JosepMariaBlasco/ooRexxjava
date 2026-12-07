@@ -349,6 +349,7 @@ final class Run {
             .addFunction(Host.functions().toArray(new HostFunction[0]))
             .addFunction(RxApi.functions().toArray(new HostFunction[0]))
             .addFunction(FileSys.functions().toArray(new HostFunction[0]))
+            .addFunction(Names.functions().toArray(new HostFunction[0]))
             .addFunction(Net.functions().toArray(new HostFunction[0]))
             .addFunction(TimeZones.functions().toArray(new HostFunction[0]))
             .addFunction(Rexx.functions(this).toArray(new HostFunction[0]))

@@ -1,7 +1,9 @@
 // ooRexx on the JVM (oorexxjava): the JAVA platform's own file, taken from
 // platform/unix's at main/trunk r13856 + oorexxwasm 584112e + oorexxjava's
 // patch.  Changed so far: the separators and the end of line are the host's
-// (SysJavaHost.hpp).  See oorexxjava's docs/platform-java-paths-design.md.
+// (SysJavaHost.hpp); the rules of names (the full name, "~", the searches,
+// case, hidden files, the roots, the temporary directory) are asked of the
+// host (rexxjvm.Names).  See oorexxjava's docs/platform-java-paths-design.md.
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
 /* Copyright (c) 1995, 2004 IBM Corporation. All rights reserved.             */
@@ -73,6 +75,64 @@
 #include "Utilities.hpp"
 #include "ActivityManager.hpp"
 #include "FileNameBuffer.hpp"
+
+// JAVA: what a name is resolved against, for the host (rexxjvm.Names): the
+// module's current directory, HOME and USER (null if there is none)
+namespace
+{
+    struct NameContext
+    {
+        FileNameBuffer directory;
+        const char *cwd;
+        const char *home;
+        const char *user;
+
+        NameContext()
+        {
+            cwd = SysFileSystem::getCurrentDirectory(directory) ? (const char *)directory : NULL;
+            home = getenv("HOME");
+            user = getenv("USER");
+        }
+    };
+
+    // Ask the host for a name: call(buffer, size) returns 0 for "no", else the
+    // bytes the name needs, and has written it if it fitted.  The buffer is
+    // left empty for "no" (unchanged with clear false).  What call reads must
+    // not be in the buffer: it is written, and may move.
+    template <typename F> bool askName(FileNameBuffer &buffer, F call, bool clear = true)
+    {
+        int need = call((char *)buffer, (int)buffer.capacity());
+        if (need > (int)buffer.capacity())
+        {
+            buffer.ensureCapacity(need);
+            need = call((char *)buffer, (int)buffer.capacity());
+        }
+        if (need <= 0)
+        {
+            if (clear)
+            {
+                buffer = "";
+            }
+            return false;
+        }
+        return true;
+    }
+
+    // a name replaced by what the host makes of it; unchanged if the host says no
+    bool qualifyName(FileNameBuffer &name, int mode)
+    {
+        AutoFree original = strdup(name);
+        NameContext c;
+        FileNameBuffer answer;
+        if (!askName(answer, [&](char *b, int s)
+                { return rxj_names_qualify(original, mode, c.cwd, c.home, c.user, b, s); }))
+        {
+            return false;
+        }
+        name = (const char *)answer;
+        return true;
+    }
+}
 
 const char SysFileSystem::EOF_Marker = 0x1A;
 // JAVA: the host's, asked when the process starts (SysJavaHost.hpp)
@@ -319,33 +379,10 @@ bool SysFileSystem::searchName(const char *name, const char *path, const char *e
  */
 bool SysFileSystem::primitiveSearchName(const char *name, const char *path, const char *extension, FileNameBuffer &resolvedName)
 {
-    FileNameBuffer asIs, lower;
-    asIs = name;
-    lower = name;
-    Utilities::strlower((char *)lower);
-    // name may already be in lower case so we won't need a second iteration
-    int iterations = strcmp((char *)asIs, (char *)lower) == 0 ? 1 : 2;
-
-    // for each name, check in both the provided case and lower case.
-    for (int i = 0; i < iterations; i++)
-    {
-        // construct the search name, potentially adding on an extension
-        // we always keep the extension in the case provided.
-        if (extension != NULL)
-        {
-            asIs += extension;
-        }
-
-        // do the direct search if this is qualified enough
-        // if not, try to locate it along the path
-        if (hasDirectory(asIs) ? checkCurrentFile(asIs, resolvedName) : searchPath(asIs, path, resolvedName))
-        {
-            return true;
-        }
-        // try again in lower case
-        asIs = lower;
-    }
-    return false;
+    // JAVA: the host's rules (rexxjvm.Names)
+    NameContext c;
+    return askName(resolvedName, [&](char *b, int s)
+        { return rxj_names_search(name, path, extension, SysJavaHost::SearchName, c.cwd, c.home, c.user, b, s); });
 }
 
 
@@ -361,25 +398,10 @@ bool SysFileSystem::primitiveSearchName(const char *name, const char *path, cons
  */
 bool SysFileSystem::checkCurrentFile(const char *name, FileNameBuffer &resolvedName)
 {
-    resolvedName = name;
-    // take care of any special conditions in the name structure
-    // a failure here means an invalid name of some sort
-    if (!canonicalizeName(resolvedName))
-    {
-        resolvedName = "";
-        return false;
-    }
-
-    // this needs to exists and be a regular file
-    struct stat64 dummy;
-    if (stat64(resolvedName, &dummy) == 0 &&  S_ISREG(dummy.st_mode))
-    {
-        return true;
-    }
-
-    // not found
-    resolvedName = "";
-    return false;
+    // JAVA: the host's rules (rexxjvm.Names)
+    NameContext c;
+    return askName(resolvedName, [&](char *b, int s)
+        { return rxj_names_search(name, NULL, NULL, SysJavaHost::CheckFile, c.cwd, c.home, c.user, b, s); });
 }
 
 
@@ -396,76 +418,10 @@ bool SysFileSystem::checkCurrentFile(const char *name, FileNameBuffer &resolvedN
  */
 bool SysFileSystem::searchPath(const char *name, const char *path, FileNameBuffer &resolvedName)
 {
-    // if we have enough absolute directory information at the beginning
-    // we can bypass performing path searches.
-    if (hasDirectory(name))
-    {
-        resolvedName = "";
-        return checkCurrentFile(name, resolvedName);
-    }
-
-    // callers pass paths that came from getenv(), which returns NULL when the
-    // variable is not set
-    if (path == NULL)
-    {
-        resolvedName = "";
-        return false;
-    }
-
-    // For each directory in the search path.
-    //
-    // The scan advances only after the current entry has been dealt with. It
-    // used to advance and search in a single step, in the increment of a for
-    // loop, which meant that on the last entry it moved p past the delimiter
-    // and then called strchr() from there before the loop condition got a
-    // chance to stop it. On that entry the delimiter marker was the terminating
-    // NUL, so the search started one byte beyond the end of the string and read
-    // memory the string does not own.
-    //
-    // Most allocators let that pass unnoticed. OpenBSD's does not, and the test
-    // suite died there with a SIGSEGV inside strchr called from this function.
-    for (const char *p = path; *p != '\0'; )
-    {
-        const char *q = strchr(p, ':');
-        size_t subLength = (q == NULL) ? strlen(p) : (size_t)(q - p);
-
-        // skip empty entries, the "::" in a path case
-        if (subLength != 0)
-        {
-            resolvedName.set(p, subLength);
-            if (!resolvedName.endsWith('/'))
-            {
-                resolvedName += '/';
-            }
-            resolvedName += name;
-
-            // take care of any special conditions in the name structure
-            // a failure here means an invalid name of some sort
-            if (canonicalizeName(resolvedName))
-            {
-                struct stat64 dummy;
-                if (stat64(resolvedName, &dummy) == 0)   /* If file is found,     */
-                {
-                    // this needs to be a regular file
-                    if (S_ISREG(dummy.st_mode))
-                    {
-                        return true;
-                    }
-                    resolvedName = "";
-                    return false;
-                }
-            }
-        }
-
-        // the last entry has no delimiter after it
-        if (q == NULL)
-        {
-            break;
-        }
-        p = q + 1;
-    }
-    resolvedName = "";
-    return false;
+    // JAVA: the host's rules (rexxjvm.Names)
+    NameContext c;
+    return askName(resolvedName, [&](char *b, int s)
+        { return rxj_names_search(name, path, NULL, SysJavaHost::SearchPath, c.cwd, c.home, c.user, b, s); });
 }
 
 
@@ -479,69 +435,8 @@ bool SysFileSystem::searchPath(const char *name, const char *path, FileNameBuffe
  */
 bool SysFileSystem::resolveTilde(FileNameBuffer &name)
 {
-    // save a copy of the name
-    AutoFileNameBuffer tempName(name);
-
-    // does it start with the user home marker?
-    // this is the typical case.  This is a directory based off of
-    // the current users home directory.
-    if (name.at(1) == '\0' || name.at(1) == '/')
-    {
-        // save everything after the first character
-        tempName = ((const char *)name) + 1;
-        // start with the home directory
-        const char *home = getenv("HOME");
-        // without HOME the name cannot be resolved, as for an unknown user
-        if (home == NULL)
-        {
-            return false;
-        }
-        name = home;
-        // We don't need to add a slash : If we have "~" alone, then no final slash expected (same as for "~user"). If "~/..." then we have the slash already
-        name += (const char *)tempName;
-    }
-    else
-    {
-        // referencing a file in some other user's home directory.
-        // we need to extract the username and resolve that home directory
-
-        AutoFileNameBuffer userName(name);
-        // copy the whole original name into the temporary
-        tempName = (const char *)name;
-
-        // look for the start of a directory
-        const char *slash = strchr((const char *)tempName, '/');
-        // if there is a directory after the username, we need
-        // to copy just the name piece
-        if (slash != NULL)
-        {
-            size_t nameLen = slash - ((const char *)tempName) - 1;
-            userName.set(((const char *)tempName) + 1, nameLen);
-        }
-        // all username, just copy
-        else
-        {
-            userName = ((const char *)tempName) + 1;
-        }
-
-        // see if we can retrieve the information
-        struct passwd *ppwd = getpwnam(userName);
-        if (ppwd == NULL)
-        {
-            // this is not valid without user information, so just fail the operation
-            // if we can't get this.
-            return false;                    /* nothing happend            */
-        }
-        // copy the home dir
-        name = ppwd->pw_dir;
-        // if we have a directory after the username, copy the whole thing
-        // from that point
-        if (slash != NULL)
-        {
-            name += slash;
-        }
-    }
-    return true;
+    // JAVA: the host's rules (rexxjvm.Names); the name stays as it was if it cannot be resolved
+    return qualifyName(name, SysJavaHost::Tilde);
 }
 
 
@@ -557,48 +452,8 @@ bool SysFileSystem::resolveTilde(FileNameBuffer &name)
  */
 bool SysFileSystem::canonicalizeName(FileNameBuffer &name)
 {
-    // the nullstring is an invalid filename; nothing we can do here
-    if (name.isEmpty())
-    {
-        return false;
-    }
-
-    // does it start with the user home marker?
-    if (name.startsWith('~'))
-    {
-        resolveTilde(name);
-    }
-    // if we're not starting with root, we need to add the
-    // current working directory.  This will also handle the
-    // "." and ".." cases, which will be removed by the canonicalization
-    // process.
-    else if (!name.startsWith('/'))
-    {
-        // copy the name
-        FileNameBuffer tempName = name;
-
-        // get the current directory in the name buffer
-        if (!getCurrentDirectory(name))
-        {
-            return false;
-        }
-        name += '/';
-        name += tempName;
-    }
-
-    // NOTE:  realpath() is more portable than canonicalize_file_name().
-    // However, they both have problems in that they both fail if the file does
-    // not exist.  There are a number of places where the interpreter needs to
-    // canonicalize a path name whether the file exists or not.  So we use our
-    // own function to normalize the name.
-    FileNameBuffer tempName;
-
-    if (normalizePathName(name, tempName))
-    {
-        name = tempName;
-        return true;
-    }
-    return false;
+    // JAVA: the host's rules (rexxjvm.Names); the name stays as it was if it is no name
+    return qualifyName(name, SysJavaHost::Qualify);
 }
 
 
@@ -616,102 +471,9 @@ bool SysFileSystem::canonicalizeName(FileNameBuffer &name)
  */
 bool SysFileSystem::normalizePathName(const char *name, FileNameBuffer &resolvedName)
 {
-    // Path name has to be absolute.
-    if (*name != '/')
-    {
-        return false;
-    }
-
-    // we copy caracter-by-character
-    size_t dest = 0;
-    size_t previousSlash = dest;
-    resolvedName.at(dest) = '/';
-
-    // For each character in the path name, decide whether, and where, to copy.
-    for (const char *p = name; *p != '\0'; p++)
-    {
-        if (*p == '/')
-        {
-            // Only adjust previousSlash if we don't have a "." coming up next.
-            if (*(p + 1) != '.')
-            {
-                previousSlash = dest;
-            }
-            if (resolvedName.at(dest) == '/')
-            {
-                // Remove double "/"
-                continue;
-            }
-            resolvedName.at(++dest) = *p;
-        }
-        else if (*p == '.')
-        {
-            if (resolvedName.at(dest) == '/')
-            {
-                char next = *(p + 1);
-                if (next == '\0' || next == '/')
-                {
-                    // Don't copy the ".", if at the end, the trailing "/" will
-                    // be removed in the final step. If it is: "./", the double
-                    // "//" will be removed in the next iteration.
-                    continue;
-                }
-                else if (next == '.')
-                {
-                    // We have "..", but we don't do anything unless the next
-                    // position is a "/" or the end.  (In case of a file like:
-                    // ..my.file)
-                    next = *(p + 2);
-                    if (next == '\0' || next == '/')
-                    {
-                        p++;
-                        dest = previousSlash;
-
-                        // Now we probably have to push prevSl back, unless we
-                        // are at the root of the file system.
-                        while (previousSlash > 0)
-                        {
-                            if (resolvedName.at(--previousSlash) == '/')
-                            {
-                                break;
-                            }
-                        }
-                        continue;
-                    }
-                }
-                resolvedName.at(++dest) = *p;
-            }
-            else
-            {
-                resolvedName.at(++dest) = *p;
-            }
-        }
-        else
-        {
-            resolvedName.at(++dest) = *p;
-        }
-    }
-
-    // Terminate. Where, depends on several things.
-    if (resolvedName.at(dest) == '/' && dest != 0)
-    {
-        // if the name ended with a slash, keep one: "file/" names a
-        // directory, and must not be taken for "file"
-        if (name[strlen(name) - 1] == '/')
-        {
-            resolvedName.at(++dest) = '\0';
-        }
-        else
-        {
-            // overwrite a trailing slash
-            resolvedName.at(dest) = '\0';
-        }
-    }
-    else
-    {
-        resolvedName.at(++dest) = '\0';
-    }
-    return true;
+    // JAVA: the host's rules (rexxjvm.Names)
+    return askName(resolvedName, [&](char *b, int s)
+        { return rxj_names_qualify(name, SysJavaHost::Normalize, NULL, NULL, NULL, b, s); }, false);
 }
 
 
@@ -1053,22 +815,8 @@ bool SysFileSystem::makeDirectory(const char *name)
  */
 bool SysFileSystem::isHidden(const char *name)
 {
-    // it must exist
-    if (!exists(name))
-    {
-        return false;
-    }
-
-    size_t length = strlen(name);
-    for (size_t index = length - 1; index > 0; index--)
-    {
-        if (name[index] == '.' && (index > 0 && name[index - 1] == '/'))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    // JAVA: the host's rules (rexxjvm.Names)
+    return rxj_names_hidden(name) != 0;
 }
 
 
@@ -1204,7 +952,8 @@ bool SysFileSystem::setFileWritable(const char *name)
  */
 bool SysFileSystem::isCaseSensitive()
 {
-    return isCaseSensitive("/");
+    // JAVA: the host's rules (rexxjvm.Names): the file system as a whole
+    return rxj_names_case_sensitive(NULL) != 0;
 }
 
 
@@ -1220,58 +969,8 @@ bool SysFileSystem::isCaseSensitive()
  */
 bool SysFileSystem::isCaseSensitive(const char *name)
 {
-#if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
-    AutoFree tmp = strdup(name);
-
-    while (!SysFileSystem::exists(tmp))
-    {
-        size_t len = strlen(tmp);
-        // scan backwards to find the previous directory delimiter
-        for (; len > 0; len--)
-        {
-            // is this the directory delimiter?
-            if (tmp[len] == '/')
-            {
-                tmp[len] = '\0';
-                break;
-            }
-        }
-        // ugly hack . . . to preserve the "/"
-        if (len == 0)
-        {
-            tmp[len + 1] = '\0';
-            break;
-        }
-    }
-
-    // at this point the tmp variable contains something that exists
-#endif
-
-#if defined HAVE_PC_CASE_SENSITIVE
-    // Darwin supports case *sensitive* partitions
-    long res = pathconf(tmp, _PC_CASE_SENSITIVE);
-    if (res != -1)
-    {
-        return (res == 1);
-    }
-    // any error means this value is not supported for this file system
-    // so the result is most likely true (unix standard)
-
-#elif defined HAVE_FS_CASEFOLD_FL
-    // Linux kernel 5.2 now supports per-directory case-insensitivity on
-    // ext4 file systems
-    int attr = 0;
-    int fd = open(tmp, O_RDONLY | O_NONBLOCK);
-    if (fd >= 0)
-    {
-        ioctl(fd, FS_IOC_GETFLAGS, &attr);
-        close(fd);
-        return (attr & FS_CASEFOLD_FL) == 0;
-    }
-    // non-determined, just return true
-#endif
-
-    return true;
+    // JAVA: the host's rules (rexxjvm.Names)
+    return rxj_names_case_sensitive(name) != 0;
 }
 
 
@@ -1283,9 +982,22 @@ bool SysFileSystem::isCaseSensitive(const char *name)
  */
 int SysFileSystem::getRoots(FileNameBuffer &roots)
 {
-    // just one root to return
-    roots = "/";
-    return 1;
+    // JAVA: the host's roots (rexxjvm.Names), one after another, each with its NUL
+    int count = 0;
+    size_t used = 0;
+    while (true)
+    {
+        int need = rxj_names_root(count, NULL, 0);
+        if (need <= 0)
+        {
+            break;
+        }
+        roots.ensureCapacity(used + need);
+        rxj_names_root(count, ((char *)roots) + used, need);
+        used += need;
+        count++;
+    }
+    return count;
 }
 
 
@@ -1794,11 +1506,12 @@ const char* SysFileSystem::getPathStart(const char *name)
  */
 bool SysFileSystem::getTemporaryPath(FileNameBuffer &temporary)
 {
-    if (!SystemInterpreter::getEnvironmentVariable("TMPDIR", temporary))
-    {
-        temporary = "/tmp";
-    }
-    return true;
+    // JAVA: the host's rules (rexxjvm.Names), with the module's TMPDIR if it has one
+    FileNameBuffer tmpdir;
+    bool set = SystemInterpreter::getEnvironmentVariable("TMPDIR", tmpdir);
+    AutoFree given = set ? strdup(tmpdir) : NULL;
+    return askName(temporary, [&](char *b, int s)
+        { return rxj_names_temporary(given, b, s); }, false);
 }
 
 

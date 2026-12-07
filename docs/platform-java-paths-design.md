@@ -11,7 +11,18 @@ and the end of line that streams write (`SysFile`'s `putLine`): they go
 together, with CRLF, when `SysFile` is taken. The baseline is taken
 (`tests/probe/names.rex`, `results/names/`): on Linux rexxj and native
 ooRexx answer the same, line for line; on Windows 376 of 586 lines
-differ.** It follows
+differ. The rules of names are asked of the host (`rexxjvm.Names`, the
+host functions `names_*`): the full name of a file (`qualify`), `~`, the
+searches for a program and along a path, case, hidden files, the roots and
+the temporary directory. They are native ooRexx's on Unix to the letter
+(ports of `platform/unix`'s code, not `Path`'s rules), on Windows too for
+now: the probe and the suite on Linux are line for line and group for
+group as before, and the suite takes the same time. Left as they are: the
+operations on files (exists, delete, copy, move, dates), which are unix's
+code over WASI and `compat/` and need only the name turned into WASI's at
+their door when names become Windows'; and the functions that only cut a
+name (`hasExtension`, `extractFile`...), to be decided with Windows' names
+in view.** It follows
 `docs/platform-java-inventory.md` (step 1 is done: the build goes through
 `platform/java`). The aim (the user, 7/12/2026): on a Windows host, paths
 indistinguishable from native ooRexx's on Windows, as far as possible; on
