@@ -400,7 +400,7 @@ int orx_wasi_access(const char *p, int mode)
     if (rxj_names_directory(path))
     {
         struct stat st;
-        if (rxj_stat(path, &st, 1) != 0)
+        if (rxj_stat(p, &st, 1) != 0)     /* p, not path: rxj_stat() resolves it itself */
         {
             return -1;
         }
@@ -464,6 +464,15 @@ int orx_wasi_utime(const char *p, const struct utimbuf *t)
     return rxj_times(p, 3, (int64_t)t->actime * 1000000000, (int64_t)t->modtime * 1000000000);
 }
 
+/* chdir() to a name that is WASI's already (/c/dir): libc resolves it like any other */
+int orx_wasi_chdir_wasi(const char *path)
+{
+    rxj_wasi_name++;
+    int rc = chdir(path);
+    rxj_wasi_name--;
+    return rc;
+}
+
 int orx_wasi_chdir(const char *p)
 {
     char buf[PATH_MAX], real[PATH_MAX];
@@ -477,11 +486,7 @@ int orx_wasi_chdir(const char *p)
     {
         return rxj_result(rc);
     }
-    // real is WASI's name (/c/dir): libc's chdir() resolves it like any other
-    rxj_wasi_name++;
-    rc = chdir(real);
-    rxj_wasi_name--;
-    return rc;
+    return orx_wasi_chdir_wasi(real);
 }
 
 /* getcwd(), the interpreter's name for it */

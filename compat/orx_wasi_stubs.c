@@ -5,11 +5,16 @@ pid_t fork(void) { errno = ENOSYS; return -1; }
 
 #include <stdlib.h>
 #include <unistd.h>
-/* WASI starts every program in "/": start it where the host says it was run (PWD). */
+/* WASI starts every program in "/": start it where the host says it was run (PWD, as
+   WASI knows it: on a Windows host /c/dir, which is not a name of Windows', so it is
+   not left in the environment there). */
+int orx_wasi_chdir_wasi(const char *);
+int orx_wasi_windows(void);
 __attribute__((constructor)) static void orx_wasi_initial_cwd(void)
 {
     const char *pwd = getenv("PWD");
-    if (pwd != NULL && pwd[0] == '/') (void)chdir(pwd);
+    if (pwd != NULL && pwd[0] == '/') (void)orx_wasi_chdir_wasi(pwd);
+    if (orx_wasi_windows()) unsetenv("PWD");
 }
 
 /* no shell in WASI preview 1 */
