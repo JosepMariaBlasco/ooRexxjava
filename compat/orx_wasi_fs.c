@@ -52,6 +52,8 @@ RXJ_IMPORT(file_chmod)
 int rxj_file_chmod(const char *path, int mode);
 RXJ_IMPORT(file_real_path)
 int rxj_file_real_path(const char *path, char *buf, int size);
+RXJ_IMPORT(file_real_name)
+int rxj_file_real_name(const char *path, char *buf, int size);
 RXJ_IMPORT(file_symlink)
 int rxj_file_symlink(const char *target, const char *link);
 RXJ_IMPORT(file_set_times)
@@ -219,6 +221,9 @@ void orx_wasi_name_back(char *name)
     }
 }
 
+/* set while this file gives libc a name that is WASI's already (chdir) */
+static _Thread_local int rxj_wasi_name = 0;
+
 /* wasi-libc's resolution of every name it is given (see above) */
 int __real___wasilibc_find_relpath_alloc(const char *path, const char **abs_prefix, char **relative_buf,
                                          size_t *relative_buf_len, int can_realloc);
@@ -226,8 +231,11 @@ int __wrap___wasilibc_find_relpath_alloc(const char *path, const char **abs_pref
                                          size_t *relative_buf_len, int can_realloc)
 {
     char buf[PATH_MAX];
-    return __real___wasilibc_find_relpath_alloc(orx_wasi_name(path, buf, sizeof(buf)), abs_prefix,
-                                                relative_buf, relative_buf_len, can_realloc);
+    if (!rxj_wasi_name)
+    {
+        path = orx_wasi_name(path, buf, sizeof(buf));
+    }
+    return __real___wasilibc_find_relpath_alloc(path, abs_prefix, relative_buf, relative_buf_len, can_realloc);
 }
 
 /* The absolute path of p as WASI knows it (relative to WASI's current directory), in
@@ -469,7 +477,11 @@ int orx_wasi_chdir(const char *p)
     {
         return rxj_result(rc);
     }
-    return chdir(real);
+    // real is WASI's name (/c/dir): libc's chdir() resolves it like any other
+    rxj_wasi_name++;
+    rc = chdir(real);
+    rxj_wasi_name--;
+    return rc;
 }
 
 /* getcwd(), the interpreter's name for it */
@@ -516,7 +528,7 @@ char *orx_wasi_realpath(const char *p, char *resolved)
     {
         return NULL;
     }
-    int rc = rxj_file_real_path(path, real, PATH_MAX);
+    int rc = rxj_file_real_name(path, real, PATH_MAX);
     if (rc != 0)
     {
         errno = rxj_errno(rc);

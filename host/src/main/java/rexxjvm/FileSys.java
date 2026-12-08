@@ -63,7 +63,10 @@ final class FileSys {
             new HostFunction("rexxjvm", "file_chmod", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { chmod(path(inst.memory(), (int) a[0]), (int) a[1]) }),
             new HostFunction("rexxjvm", "file_real_path", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
-                (inst, a) -> new long[] { realPath(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
+                (inst, a) -> new long[] { realPath(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2], true) }),
+            // the same for any file: realpath() on a Windows host
+            new HostFunction("rexxjvm", "file_real_name", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { realPath(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2], false) }),
             new HostFunction("rexxjvm", "file_symlink", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { symlink(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
                                                   path(inst.memory(), (int) a[1])) }),
@@ -233,11 +236,11 @@ final class FileSys {
     }
 
     /** The real path (symbolic links, "." and ".." resolved) of a directory, as chdir() sets it. */
-    static int realPath(Memory m, Path p, int buf, int size) {
+    static int realPath(Memory m, Path p, int buf, int size, boolean directory) {
         if (p == null) return ENOENT;
         try {
             Path r = p.toRealPath();
-            if (!Files.isDirectory(r)) return ENOTDIR;
+            if (directory && !Files.isDirectory(r)) return ENOTDIR;
             return Host.put(m, buf, size, WinPath.toGuest(r.toString())) == 1 ? 0 : ENAMETOOLONG;
         } catch (IOException | RuntimeException x) {
             return error(x);

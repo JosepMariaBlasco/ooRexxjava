@@ -36,6 +36,11 @@ if SysMkDir(scratch) \= 0 then do
 end
 call directory scratch
 .local~scratch = directory()
+/* everything below is made, and removed, in the current directory */
+if \SysIsFileDirectory(scratch) | filespec('N', .scratch) \== filespec('N', scratch) then do
+  say 'cannot change to' scratch': in' .scratch
+  exit 1
+end
 say 'who: scratch  ['.scratch']'
 
 say
