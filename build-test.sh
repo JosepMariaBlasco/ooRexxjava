@@ -13,7 +13,7 @@
 # or routine table are redefined to keep the name as written, and the table
 # maps the prefixed names back.  testbinaries/rexxinstance (run as a command by
 # ProcessInvocation and ProcessRexxStart) is one more tool in the same
-# rexx.wasm, through rexx.cpp's weak hook orxWasmExtraTool():
+# rexx.wasm, through compat/orx_wasi_embed.cpp's weak hook orxWasiExtraTool():
 # rexxj --orx-wasm-rexxinstance, and a dist-test/rexxinstance script; so is
 # testbinaries/detach_root_terminate (ProcessInvocation's Terminate() tests).
 #
@@ -141,8 +141,8 @@ cat > "$T/extra-tool.cpp" <<'CPP'
 int orxWasmRexxinstanceMain(int argc, char **argv);
 int orxWasmDetachRootTerminateMain(int argc, char **argv);
 extern "C" int orxWasmJnitestMain(int argc, char **argv);
-// rexx.cpp: the tools a build adds (rexxj --orx-wasm-TOOL)
-extern "C" bool orxWasmExtraTool(const char *tool, int argc, char **argv, int *rc)
+// the tools this build adds (rexxj --orx-wasm-TOOL): compat/orx_wasi_embed.cpp calls it
+extern "C" bool orxWasiExtraTool(const char *tool, int argc, char **argv, int *rc)
 {
     if (strcmp(tool, "rexxinstance") == 0)
     {

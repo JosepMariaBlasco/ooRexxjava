@@ -97,7 +97,7 @@ extern "C" int orxWasiStartDispatcher(void)
     return dispatcherStarted;
 }
 
-/* rexx --orx-wasm-embedded (rexx.cpp) */
+/* rexx --orx-wasm-embedded */
 extern "C" int orxWasiEmbeddedMain(void)
 {
     if (!orxWasiStartDispatcher())
@@ -344,4 +344,25 @@ RXJ_EXPORT(orx_embed_run) char *orx_embed_run(int instance, int mode, const char
     char *out = result(tc, r);
     tc->DetachThread();
     return out;
+}
+
+/* The tools this host adds to the interpreter's binary (rexx --orx-wasm-TOOL), through
+   platform/hosted's weak hook (RexxTools.cpp): the shared Rexx API server (JAVA's
+   SysHostConnection.cpp) and the embedded mode above. A build may add more with a hook
+   of its own, orxWasiExtraTool() (build-test.sh: the test suite's tools). */
+int orxWasiRxapiMain();
+extern "C" bool orxWasiExtraTool(const char *tool, int argc, char **argv, int *rc) __attribute__((weak));
+extern "C" bool orxWasmExtraTool(const char *tool, int argc, char **argv, int *rc)
+{
+    if (strcmp(tool, "rxapi") == 0)
+    {
+        *rc = orxWasiRxapiMain();
+        return true;
+    }
+    if (strcmp(tool, "embedded") == 0)
+    {
+        *rc = orxWasiEmbeddedMain();
+        return true;
+    }
+    return orxWasiExtraTool != NULL && orxWasiExtraTool(tool, argc, argv, rc);
 }
