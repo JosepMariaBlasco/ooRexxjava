@@ -9,7 +9,7 @@ mkdir -p "$WORK" && cd "$WORK"
 W=$WORK/wasi-sdk-34.0-x86_64-linux
 # oorexxwasm's generic WebAssembly layer (its 0001, the only patch a WASI build applies),
 # from a fixed commit (its HEAD moves with the family's revision)
-OOREXXWASM_REV=a599287ff8b2631861aac726bc25c206bf31dca1
+OOREXXWASM_REV=9d3957a0175d47b72dcbce4126d9a3057495beb4
 if [ "$(git -C oorexxwasm rev-parse HEAD 2>/dev/null)" != "$OOREXXWASM_REV" ]; then
   rm -rf oorexxwasm && git init -q oorexxwasm
   git -C oorexxwasm fetch -q --depth 1 https://github.com/JosepMariaBlasco/oorexxwasm "$OOREXXWASM_REV"
@@ -81,6 +81,10 @@ BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "
 LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-mman -Wl,--max-memory=2147483648 -Wl,-z,stack-size=2097152"
 # --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names)
 LF="-Wl,--wrap=__wasilibc_find_relpath_alloc $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
+# 0001's options for a WebAssembly build: JAVA's platform directory (scripts/platform-java.sh),
+# its API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
+# calls go to the host: compat/orx_wasi_net.h, orx_wasi_fs.c)
+JAVA_PLATFORM="-DORX_PLATFORM_DIR=platform/java -DORX_WASM_REXXAPI_SOURCES=$WORK/oorexx/rexxapi/common/platform/java/SysHostConnection.cpp -DORX_WASM_SYSTEM_PACKAGES=ON"
 sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-threads.cmake" > toolchain.cmake
 # a fresh tree: configure first without our objects, which need the interpreter's own
 # symbols (RexxCreateInterpreter...) and make CMake's compiler checks fail to link; the
@@ -88,11 +92,11 @@ sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-thre
 if [ ! -f build/CMakeCache.txt ]; then
   cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF_LIBS" \
-    -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV"
+    -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV" $JAVA_PLATFORM
 fi
 cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF" \
-  -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV"
+  -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV" $JAVA_PLATFORM
 # the objects above reach the link through the linker flags, so CMake does not know
 # rexx depends on them: link it again every time (it takes seconds)
 rm -f build/bin/rexx build/bin/rexximage   # the objects above are no CMake dependency: relink both

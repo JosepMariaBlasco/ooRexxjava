@@ -211,3 +211,16 @@ size_t orxWasiThreadStack(void)
     }
     return size;
 }
+
+/* platform/hosted's hooks (SysWasmHost.hpp): the stack of a thread the interpreter
+   creates, whatever it asks for, and the start of the host's signals */
+size_t orxWasmThreadStackSize(size_t requested)
+{
+    (void)requested;
+    return orxWasiThreadStack();
+}
+
+void orxWasmStartSignals(void)
+{
+    orxWasiStartSignals();
+}

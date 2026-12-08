@@ -189,6 +189,9 @@ class JavaApiDaemon : public HostApiDaemon
     }
 
     void trace(const char *what) override { }
+
+    // the daemon is a JVM: it needs longer than rxapi to start
+    int connectTries(int tries) override { return 1000; }
 };
 
 HostApiDaemon *orxWasmApiDaemon()

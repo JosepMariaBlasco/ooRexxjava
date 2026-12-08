@@ -1,60 +1,20 @@
-diff -ruN oorexx.ref/CMakeLists.txt oorexx/CMakeLists.txt
---- oorexx.ref/CMakeLists.txt
-+++ oorexx/CMakeLists.txt
-@@ -215,7 +215,13 @@
-    set (ORX_PLATFORM_DIR platform/windows)
-    set (ORX_IMAGE_OUTPUT_LOCATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
- else ()
--   set (ORX_PLATFORM_DIR platform/unix)
-+   if (ORX_WASI)
-+      # ooRexx on the JVM: a platform of its own (made by oorexxjava's
-+      # scripts/platform-java.sh; what it has not taken is platform/unix's)
-+      set (ORX_PLATFORM_DIR platform/java)
-+   else ()
-+      set (ORX_PLATFORM_DIR platform/unix)
-+   endif ()
-    if (ORX_WASM)
-       # The WASM runtime embeds the image from the executable output directory.
-       set (ORX_IMAGE_OUTPUT_LOCATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
-@@ -729,8 +735,15 @@
-             ${build_platform_dir}/verinfo.rc)
-    set (platform_rexxapi_libs wsock32)
- else ()
-+   if (ORX_WASI)
-+      # the API server shared between processes over the host's connections
-+      # (SysHostConnection), or reached in-process (SysLoopbackConnection)
-+      set (platform_rexxapi_sources
-+            ${build_rexxapi_common_platform_dir}/SysHostConnection.cpp)
-+   else ()
-    set (platform_rexxapi_sources
-             ${build_rexxapi_common_platform_dir}/SysCSStream.cpp)
-+   endif ()
- endif ()
- # Library definition
- if (ORX_WASM)
-@@ -1054,6 +1067,18 @@
-               ${build_extensions_rxsock_dir}/rxsock.cpp
-               ${build_extensions_rxsock_dir}/rxsockfn.cpp
-               ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)
-+  elseif (CMAKE_SYSTEM_NAME STREQUAL "WASI")
-+    # WASI: rxunixsys too, its calls over the host where it has them
-+    # (stat, chmod...), the rest failing as unsupported; and rxsock, its
-+    # socket calls redirected to the host's sockets (orx_wasi_net.h, on the
-+    # include path of the build's flags)
-+    list (APPEND wasm_embedded_package_sources
-+              ${build_extensions_rxsock_dir}/rxsock.cpp
-+              ${build_extensions_rxsock_dir}/rxsockfn.cpp
-+              ${build_extensions_platform_dir}/rxunixsys/rxunixsys.cpp)
-+    set_source_files_properties(${build_extensions_rxsock_dir}/rxsock.cpp
-+              ${build_extensions_rxsock_dir}/rxsockfn.cpp
-+              PROPERTIES COMPILE_OPTIONS "-include;orx_wasi_net.h")
-   endif ()
-   set_source_files_properties(${wasm_embedded_package_sources}
-               PROPERTIES COMPILE_DEFINITIONS OOREXX_EMBEDDED_PACKAGE)
 diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsock.cpp
 --- oorexx.ref/extensions/rxsock/rxsock.cpp
 +++ oorexx/extensions/rxsock/rxsock.cpp
-@@ -293,6 +293,14 @@
+@@ -93,6 +93,12 @@
+  *------------------------------------------------------------------*/
+ #include "rxsock.h"
+ 
++#if defined(__wasi__)
++// WASI preview 1 has no sockets: the calls below are the host's
++// (oorexxjava's compat/orx_wasi_net.h, on the build's include path)
++#include "orx_wasi_net.h"
++#endif
++
+ /*-/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\-*/
+ /*-\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/-*/
+ 
+@@ -293,6 +299,14 @@
      else
      {
          pSockAddr->sin_family = (short) strtol(pszFamily,NULL,10);
@@ -69,7 +29,7 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
      }
  
      /*---------------------------------------------------------------
-@@ -339,7 +347,12 @@
+@@ -339,7 +353,12 @@
      /*---------------------------------------------------------------
       * set family
       *---------------------------------------------------------------*/
@@ -82,202 +42,19 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
  
      /*---------------------------------------------------------------
       * set port
-diff -ruN oorexx.ref/interpreter/RexxClasses/StreamClasses.orx oorexx/interpreter/RexxClasses/StreamClasses.orx
---- oorexx.ref/interpreter/RexxClasses/StreamClasses.orx
-+++ oorexx/interpreter/RexxClasses/StreamClasses.orx
-@@ -550,8 +550,13 @@
+diff -ruN oorexx.ref/extensions/rxsock/rxsockfn.cpp oorexx/extensions/rxsock/rxsockfn.cpp
+--- oorexx.ref/extensions/rxsock/rxsockfn.cpp
++++ oorexx/extensions/rxsock/rxsockfn.cpp
+@@ -97,6 +97,12 @@
+  *------------------------------------------------------------------*/
+ #include "rxsock.h"
  
- ::method getSeparator private class external "LIBRARY REXX file_separator"
- ::method getPathSeparator private class external "LIBRARY REXX file_path_separator"
--::constant separator (.File~getSeparator)
--::constant pathSeparator (.File~getPathSeparator)
-+-- not constants: a constant is kept in the image, which is made on the build
-+-- machine and is the same wherever the interpreter runs (the JAVA platform asks
-+-- its host for both)
-+::method separator class external "LIBRARY REXX file_separator"
-+::method separator external "LIBRARY REXX file_separator"
-+::method pathSeparator class external "LIBRARY REXX file_path_separator"
-+::method pathSeparator external "LIBRARY REXX file_path_separator"
- 
- ::METHOD isCaseSensitive CLASS EXTERNAL 'LIBRARY REXX file_case_sensitive'
- ::METHOD listRoots CLASS EXTERNAL 'LIBRARY REXX file_list_roots'
-diff -ruN oorexx.ref/interpreter/package/PackageManager.cpp oorexx/interpreter/package/PackageManager.cpp
---- oorexx.ref/interpreter/package/PackageManager.cpp
-+++ oorexx/interpreter/package/PackageManager.cpp
-@@ -83,17 +83,17 @@
- // Extension packages linked into the WASM interpreter (there is no dlopen).
- // They are registered as internal packages when the image is built, so
- // ::REQUIRES of their .cls files and RxFuncAdd() find them without loading
--// a shared library.  Sockets and rxunixsys's system calls only under
--// Emscripten (WASI preview 1 has neither).
-+// a shared library.  Sockets and rxunixsys's system calls under Emscripten,
-+// and under WASI through the host (WASI preview 1 has neither).
- const PackageManager::EmbeddedPackage PackageManager::embeddedPackages[] =
- {
--#if defined(__EMSCRIPTEN__)
-+#if defined(__EMSCRIPTEN__) || defined(__wasi__)
-     { "rxsock",   &rxsock_package_entry,   true },
- #endif
-     { "rxregexp", &rxregexp_package_entry, true },
-     { "rxmath",   &rxmath_package_entry,   true },
-     { "hostemu",  &hostemu_package_entry,  false },
--#if defined(__EMSCRIPTEN__)
-+#if defined(__EMSCRIPTEN__) || defined(__wasi__)
-     { "rxunixsys", &orxnixclib_package_entry, false },
- #endif
-     { NULL, NULL, false }
-diff -ruN oorexx.ref/interpreter/platform/unix/SysActivity.cpp oorexx/interpreter/platform/unix/SysActivity.cpp
---- oorexx.ref/interpreter/platform/unix/SysActivity.cpp
-+++ oorexx/interpreter/platform/unix/SysActivity.cpp
-@@ -74,6 +74,10 @@
-     threadId = 0;
- }
- 
-+#ifdef __wasi__
-+extern "C" size_t orxWasiThreadStack(void);
++#if defined(__wasi__)
++// WASI preview 1 has no sockets: the calls below are the host's
++// (oorexxjava's compat/orx_wasi_net.h, on the build's include path)
++#include "orx_wasi_net.h"
 +#endif
 +
- /**
-  * Create a new thread for an activity.
-  *
-@@ -82,6 +86,11 @@
-  */
- void SysActivity::create(Activity *activity, size_t stackSize)
- {
-+#ifdef __wasi__
-+    // under WASI a thread's stack comes from the linear memory, all of it backed by the
-+    // host: not the creator's (2 MB), but the size the WASI layer gives (orx_wasi_host.c)
-+    stackSize = orxWasiThreadStack();
-+#endif
-     // try to create the thread and raise an exception for any failure
-     int rc = SysThread::createThread(threadId, valid, stackSize, threadFnc, (void *)activity);
-     if (rc != 0)
-diff -ruN oorexx.ref/interpreter/platform/unix/SysRexxUtil.cpp oorexx/interpreter/platform/unix/SysRexxUtil.cpp
---- oorexx.ref/interpreter/platform/unix/SysRexxUtil.cpp
-+++ oorexx/interpreter/platform/unix/SysRexxUtil.cpp
-@@ -214,11 +214,19 @@
- /* echo == false => no echo                                                   */
- /* echo == true  => echo                                                      */
- /******************************************************************************/
-+#if defined(__wasi__)
-+// WASI's struct rusage has only the CPU times
-+#define ORX_RUSAGE(r, field) 0L
-+#else
-+#define ORX_RUSAGE(r, field) (r).field
-+#endif
-+
- int getkey(char *ret, bool echo)
- {
-     /* restore original TTY settings on exit */
- 
-     int ttyfd = STDIN_FILENO;              /* standard tty filedescriptor        */
-+#if !defined(__wasi__)
-     /* Set the cleanup handler for unconditional process termination              */
-     struct sigaction new_action;
- 
-@@ -242,6 +250,7 @@
-     sigaction(SIGILL, &new_action, NULL);  /* exitClear on SIGILL signal          */
-     sigaction(SIGBUS, &new_action, NULL);  /* exitClear on SIGBUS signal          */
-     sigaction(SIGPIPE, &new_action, NULL); /* exitClear on broken pipe            */
-+#endif
- 
- 
-     if (!isatty(ttyfd))                 /* connected to a terminal ?          */
-@@ -1760,19 +1769,19 @@
-     else if (!strcasecmp(selector, "PMEM"))  /* Show max memory RSS used   */
-     {
-         char buffer[100];
--        snprintf(buffer, sizeof(buffer), "Max_Memory_RSS: %ld", struResUse.ru_maxrss);
-+        snprintf(buffer, sizeof(buffer), "Max_Memory_RSS: %ld", ORX_RUSAGE(struResUse, ru_maxrss));
-         return context->NewStringFromAsciiz(buffer);
-     }
-     else if (!strcasecmp(selector, "PSWAPS")) /* Memory has been swapped   */
-     {
-         char buffer[100];
--        snprintf(buffer, sizeof(buffer), "Memory_swaps: %ld", struResUse.ru_nswap);
-+        snprintf(buffer, sizeof(buffer), "Memory_swaps: %ld", ORX_RUSAGE(struResUse, ru_nswap));
-         return context->NewStringFromAsciiz(buffer);
-     }
-     else if (!strcasecmp(selector, "PRCVDSIG")) /* Process received signals*/
-     {
-         char buffer[100];
--        snprintf(buffer, sizeof(buffer), "Received_signals: %ld", struResUse.ru_nsignals);
-+        snprintf(buffer, sizeof(buffer), "Received_signals: %ld", ORX_RUSAGE(struResUse, ru_nsignals));
-         return context->NewStringFromAsciiz(buffer);
-     }
- 
-diff -ruN oorexx.ref/interpreter/platform/unix/SystemInterpreter.cpp oorexx/interpreter/platform/unix/SystemInterpreter.cpp
---- oorexx.ref/interpreter/platform/unix/SystemInterpreter.cpp
-+++ oorexx/interpreter/platform/unix/SystemInterpreter.cpp
-@@ -47,6 +47,12 @@
- #include "SystemInterpreterHosted.hpp"   // the host's names (platform/hosted)
- #endif
- 
-+#if defined(__wasi__)
-+// the host's hook (weak: a host without one has no signals): it starts what
-+// delivers the host's signals to orxWasmSignal()
-+extern "C" void orxWasiStartSignals(void) __attribute__((weak));
-+#endif
-+
- sigset_t SystemInterpreter::oldmask;
- sigset_t SystemInterpreter::newmask;
- 
-@@ -120,6 +126,18 @@
- 
- void SystemInterpreter::startInterpreter()
- {
-+#if defined(__wasi__)
-+    // WASI preview 1 has no sigaction(); its emulated signal() only delivers
-+    // signals the program raises itself.  The host's signals arrive through
-+    // the host's own hook, if it has one: it starts a thread that calls
-+    // orxWasmSignal() for each SIGINT, SIGTERM or SIGHUP the host gets.
-+    signal(SIGINT, signalHandler);
-+    signal(SIGTERM, signalHandler);
-+    if (orxWasiStartSignals != NULL)
-+    {
-+        orxWasiStartSignals();
-+    }
-+#else
- 
-     /* Set the cleanup handler for unconditional process termination          */
-     struct sigaction new_action;
-@@ -149,6 +167,7 @@
-     // Set SIGPIPE to ignore so that ADDRESS WITH pipes or rxsock sockets
-     // may return EPIPE error codes instead of the interpreter being killed
-     signal(SIGPIPE, SIG_IGN);
-+#endif
- }
- 
- 
-diff -ruN oorexx.ref/rexxapi/client/LocalAPIManager.cpp oorexx/rexxapi/client/LocalAPIManager.cpp
---- oorexx.ref/rexxapi/client/LocalAPIManager.cpp
-+++ oorexx/rexxapi/client/LocalAPIManager.cpp
-@@ -246,7 +246,11 @@
-         SysThread::sleep(50);
- 
-         // now loop multiple times, with a sleep interval, until we finally connect.
-+#if defined(__wasi__)
-+        int count = 1000;    // the daemon is a JVM: it needs longer than rxapi to start
-+#else
-         int count = 200;
-+#endif
-         while (count-- > 0)
-         {
-             try
-@@ -273,6 +277,16 @@
-             // second delay on every launch, but that really should not happen.
-             SysThread::sleep(10);
-         }
-+#if defined(__wasi__)
-+        // the shared server could not be reached: run with the in-process one
-+        // (not shared with other processes) rather than fail
-+        if (SysLocalAPIManager::fallBackToInProcessServer())
-+        {
-+            connectionEstablished = false;
-+            establishServerConnection();
-+            return;
-+        }
-+#endif
-         throw new ServiceException(API_FAILURE, "Object REXX API Manager could not be started.  This could be due to a version conflict!");
-     }
- }
+ /*------------------------------------------------------------------
+  * sock_errno()
+  *------------------------------------------------------------------*/
