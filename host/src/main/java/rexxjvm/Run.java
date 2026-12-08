@@ -264,7 +264,7 @@ final class Run {
             module = module(new File(args.get(0)).getAbsolutePath());
             av.set(0, new File(args.get(0)).getName());
         }
-        argv = Collections.unmodifiableList(WinPath.WINDOWS ? guestArgs(av) : av);
+        argv = Collections.unmodifiableList(av);
 
         // WASI: the arguments, the environment, the whole file system, the standard streams
         // (on Windows every drive, as /c, /d...: WinPath)
@@ -283,46 +283,26 @@ final class Run {
         // A Java host (the embedded mode, JSR-223): the interpreter's directory goes first
         // in PATH, as the rexxj script puts it, so that ::requires finds BSF.CLS and the
         // other .cls beside rexx.img without the host having to set PATH.
-        // On Windows, PATH (Path, whatever its case there) and PWD in the module's form.
+        // On Windows the environment is the host's as it is (the interpreter has Windows'
+        // names there), with its names in upper case: Windows' do not differ by case, and
+        // the interpreter looks them up in upper case (orxWasmEnvironmentCaseless).
         Map<String, String> env = o.env != null ? o.env : System.getenv();
         String path = null;
         for (Map.Entry<String, String> e : env.entrySet())
             if (WinPath.WINDOWS ? e.getKey().equalsIgnoreCase("PATH") : e.getKey().equals("PATH"))
-                path = WinPath.listToGuest(e.getValue());
-        String home = embedded ? WinPath.toGuest(Host.libraryDirectory()) : null;
+                path = e.getValue();
+        String home = embedded ? Host.libraryDirectory() : null;
         if (home != null) {
-            home = home.endsWith("/") && home.length() > 1 ? home.substring(0, home.length() - 1) : home;
-            path = path == null || path.isEmpty() ? home : home + ":" + path;
-        }
-        // On Windows, HOME and TMPDIR too, in the module's form: the interpreter takes "~"
-        // from HOME and its temporary files' directory from TMPDIR (else /tmp, which
-        // Windows does not have); when they are not set, from USERPROFILE and TEMP (TMP)
-        String winHome = null, winTmp = null;
-        if (WinPath.WINDOWS) {
-            String profile = null, temp = null, tmp = null;
-            for (Map.Entry<String, String> e : env.entrySet()) {
-                String k = e.getKey();
-                if (k.equalsIgnoreCase("HOME")) winHome = e.getValue();
-                else if (k.equalsIgnoreCase("TMPDIR")) winTmp = e.getValue();
-                else if (k.equalsIgnoreCase("USERPROFILE")) profile = e.getValue();
-                else if (k.equalsIgnoreCase("TEMP")) temp = e.getValue();
-                else if (k.equalsIgnoreCase("TMP")) tmp = e.getValue();
-            }
-            if (winHome == null || winHome.isEmpty()) winHome = profile;
-            if (winTmp == null || winTmp.isEmpty()) winTmp = temp != null ? temp : tmp;
-            winHome = WinPath.toGuest(winHome);
-            winTmp = WinPath.toGuest(winTmp);
+            home = (home.endsWith("/") || home.endsWith(File.separator)) && home.length() > 1
+                ? home.substring(0, home.length() - 1) : home;
+            path = path == null || path.isEmpty() ? home : home + File.pathSeparator + path;
         }
         for (Map.Entry<String, String> e : env.entrySet()) {
-            String k = e.getKey();
-            boolean special = WinPath.WINDOWS
-                ? k.equalsIgnoreCase("PWD") || k.equalsIgnoreCase("PATH") || k.equalsIgnoreCase("HOME") || k.equalsIgnoreCase("TMPDIR")
-                : k.equals("PWD") || k.equals("PATH");
-            if (!special) ob.withEnvironment(k, e.getValue());
+            String k = WinPath.WINDOWS ? e.getKey().toUpperCase(java.util.Locale.ROOT) : e.getKey();
+            if (!k.equals("PWD") && !k.equals("PATH")) ob.withEnvironment(k, e.getValue());
         }
-        if (winHome != null) ob.withEnvironment("HOME", winHome);
-        if (winTmp != null) ob.withEnvironment("TMPDIR", winTmp);
         if (path != null) ob.withEnvironment("PATH", path);
+        // PWD: where the module starts (compat/orx_wasi_stubs.c), as WASI knows it
         ob.withEnvironment("PWD", WinPath.toGuest(o.cwd != null ? o.cwd : System.getProperty("user.dir")));
         // the C stack of the threads the interpreter creates (compat/orx_wasi_host.c,
         // orxWasiThreadStack): -Drexxjvm.threadstack=1M, else REXXJVM_THREADSTACK
@@ -363,35 +343,6 @@ final class Run {
             if (primary == null && loader == null) primary = this;
         }
         if (loader != null) BY_LOADER.put(loader, this);
-    }
-
-    /**
-     * Windows: the program's name on rexx's command line in the module's form (WinPath),
-     * the first argument that is not an option or an option's value (-o and -od take
-     * one: rexx.cpp; none after -e, whose program is text); for rexxc, its file names;
-     * for the test suite's rexxinstance, its program, after the call type and the
-     * options (each with a value: testbinaries/rexxinstance.cpp; -PATH's, a directory,
-     * in the module's form too). Other arguments go to
-     * the program as they are.
-     */
-    static List<String> guestArgs(List<String> argv) {
-        List<String> l = new ArrayList<>(argv);
-        String tool = l.size() > 1 && l.get(1).startsWith("--orx-wasm-") ? l.get(1).substring(11) : null;
-        if (tool != null && !tool.equals("rexxc") && !tool.equals("rexxinstance")) return l;
-        boolean rexxc = "rexxc".equals(tool);
-        boolean instance = "rexxinstance".equals(tool);
-        for (int i = tool == null ? 1 : instance ? 3 : 2; i < l.size(); i++) {
-            String a = l.get(i);
-            if (a.startsWith("-")) {
-                if (tool == null && a.equals("-e")) break;
-                if (instance && a.equals("-PATH") && i + 1 < l.size()) l.set(i + 1, WinPath.toGuest(l.get(i + 1)));
-                if (instance || (tool == null && (a.equalsIgnoreCase("-o") || a.equalsIgnoreCase("-od")))) i++;
-                continue;
-            }
-            l.set(i, WinPath.toGuest(a));
-            if (!rexxc) break;
-        }
-        return l;
     }
 
     /**

@@ -90,10 +90,151 @@ static int rxj_result(int code)
     return -1;
 }
 
-/* The absolute path of p (relative to WASI's current directory), in buf;
-   NULL, with errno set, if there is none */
+/* ---- A Windows host: the interpreter's names and WASI's -----------------------
+
+   On a JVM on Windows the interpreter has Windows names (C:\dir\file, either
+   slash, C:file, \dir: platform/hosted's windowsHostFileNames(), which
+   orx_wasi_hosted.cpp gives it). WASI has no drives: the launcher preopens each one
+   as a directory (/c, /d: Run.java, WinPath), and wasi-libc knows only those. The
+   two meet here and nowhere else:
+
+   - orx_wasi_name() makes a name of the interpreter's the one WASI knows. Every
+     libc call that takes a name resolves it through __wasilibc_find_relpath_alloc(),
+     which the build wraps (-Wl,--wrap) with the function below; the calls done by
+     the launcher instead (stat, access...) come through rxj_path().
+   - orx_wasi_name_back() makes a name libc gives (getcwd) or the launcher gives
+     (the real path) the interpreter's.
+
+   On any other host both leave a name as it is. */
+
+RXJ_IMPORT(host_windows)
+int rxj_host_windows(void);
+
+int orx_wasi_windows(void)
+{
+    static int windows = -1;
+    if (windows < 0)
+    {
+        windows = rxj_host_windows() ? 1 : 0;
+    }
+    return windows;
+}
+
+static int rxj_letter(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+static int rxj_slash(char c)
+{
+    return c == '/' || c == '\\';
+}
+
+/* the drive of WASI's current directory (/c/...), in lower case; 0 if it has none */
+static char rxj_current_drive(void)
+{
+    char cwd[PATH_MAX];
+    if (getcwd(cwd, sizeof(cwd)) != NULL && cwd[0] == '/' && rxj_letter(cwd[1]) && (cwd[2] == '/' || cwd[2] == '\0'))
+    {
+        return cwd[1];
+    }
+    return 0;
+}
+
+/* name as WASI knows it: name itself, or its translation in buf */
+const char *orx_wasi_name(const char *name, char *buf, size_t size)
+{
+    if (name == NULL || *name == '\0' || !orx_wasi_windows() || strlen(name) + 4 > size)
+    {
+        return name;
+    }
+    const char *rest = name;
+    char *out = buf;
+    if (rxj_letter(name[0]) && name[1] == ':')
+    {
+        char drive = name[0] >= 'A' && name[0] <= 'Z' ? name[0] + ('a' - 'A') : name[0];
+        rest = name + 2;
+        if (rxj_slash(*rest))                 /* C:\dir: /c/dir */
+        {
+            *out++ = '/';
+            *out++ = drive;
+        }
+        else if (drive == rxj_current_drive())  /* C:file on the current drive: file */
+        {
+            if (*rest == '\0')
+            {
+                rest = ".";
+            }
+        }
+        else                                  /* C:file on another: from its root */
+        {
+            *out++ = '/';
+            *out++ = drive;
+            *out++ = '/';
+        }
+    }
+    else if (rxj_slash(name[0]) && !rxj_slash(name[1]))   /* \dir: the current drive's */
+    {
+        char drive = rxj_current_drive();
+        if (drive != 0)
+        {
+            *out++ = '/';
+            *out++ = drive;
+        }
+    }
+    /* else relative, or \\server\share (as it is: //server/share) */
+    for (; *rest != '\0'; rest++)
+    {
+        *out++ = *rest == '\\' ? '/' : *rest;
+    }
+    *out = '\0';
+    return buf;
+}
+
+/* a name of WASI's (/c/dir) made the interpreter's (C:\dir), in place; it may grow
+   by one character (/c is C:\) */
+void orx_wasi_name_back(char *name)
+{
+    if (!orx_wasi_windows())
+    {
+        return;
+    }
+    if (name[0] == '/' && rxj_letter(name[1]) && (name[2] == '/' || name[2] == '\0'))
+    {
+        int root = name[2] == '\0';
+        name[0] = name[1] >= 'a' && name[1] <= 'z' ? name[1] - ('a' - 'A') : name[1];
+        name[1] = ':';
+        if (root)
+        {
+            name[2] = '\\';
+            name[3] = '\0';
+        }
+    }
+    for (; *name != '\0'; name++)
+    {
+        if (*name == '/')
+        {
+            *name = '\\';
+        }
+    }
+}
+
+/* wasi-libc's resolution of every name it is given (see above) */
+int __real___wasilibc_find_relpath_alloc(const char *path, const char **abs_prefix, char **relative_buf,
+                                         size_t *relative_buf_len, int can_realloc);
+int __wrap___wasilibc_find_relpath_alloc(const char *path, const char **abs_prefix, char **relative_buf,
+                                         size_t *relative_buf_len, int can_realloc)
+{
+    char buf[PATH_MAX];
+    return __real___wasilibc_find_relpath_alloc(orx_wasi_name(path, buf, sizeof(buf)), abs_prefix,
+                                                relative_buf, relative_buf_len, can_realloc);
+}
+
+/* The absolute path of p as WASI knows it (relative to WASI's current directory), in
+   buf; NULL, with errno set, if there is none */
 static const char *rxj_path(const char *p, char *buf, size_t size)
 {
+    char name[PATH_MAX];
     if (p == NULL)
     {
         errno = EFAULT;
@@ -103,6 +244,19 @@ static const char *rxj_path(const char *p, char *buf, size_t size)
     {
         errno = ENOENT;
         return NULL;
+    }
+    if (orx_wasi_windows())
+    {
+        p = orx_wasi_name(p, name, sizeof(name));
+        if (*p == '/')
+        {
+            if (strlen(p) + 1 > size)
+            {
+                errno = ENAMETOOLONG;
+                return NULL;
+            }
+            return strcpy(buf, p);
+        }
     }
     if (*p == '/')
     {
@@ -316,6 +470,60 @@ int orx_wasi_chdir(const char *p)
         return rxj_result(rc);
     }
     return chdir(real);
+}
+
+/* getcwd(), the interpreter's name for it */
+char *orx_wasi_getcwd(char *buf, size_t size)
+{
+    if (!orx_wasi_windows())
+    {
+        return getcwd(buf, size);
+    }
+    char name[PATH_MAX + 2];
+    if (getcwd(name, PATH_MAX) == NULL)
+    {
+        return NULL;
+    }
+    orx_wasi_name_back(name);
+    size_t length = strlen(name) + 1;
+    if (buf == NULL)
+    {
+        buf = malloc(size > length ? size : length);
+        if (buf == NULL)
+        {
+            return NULL;
+        }
+    }
+    else if (size < length)
+    {
+        errno = ERANGE;
+        return NULL;
+    }
+    memcpy(buf, name, length);
+    return buf;
+}
+
+/* realpath(): on a Windows host the launcher's, in the interpreter's form */
+char *orx_wasi_realpath(const char *p, char *resolved)
+{
+    if (!orx_wasi_windows())
+    {
+        return realpath(p, resolved);
+    }
+    char buf[PATH_MAX], real[PATH_MAX + 2];
+    const char *path = rxj_path(p, buf, sizeof(buf));
+    if (path == NULL)
+    {
+        return NULL;
+    }
+    int rc = rxj_file_real_path(path, real, PATH_MAX);
+    if (rc != 0)
+    {
+        errno = rxj_errno(rc);
+        return NULL;
+    }
+    orx_wasi_name_back(real);
+    return resolved != NULL ? strcpy(resolved, real) : strdup(real);
 }
 
 int orx_wasi_symlink(const char *target, const char *link)

@@ -58,6 +58,9 @@ CF="-isystem $C -include $C/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/java \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
+# JAVA's answers to platform/hosted (0001): on a Windows host, Windows' names and shell
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/java \
+  -I oorexx/common -I oorexx/interpreter/platform/hosted -c "$C/orx_wasi_hosted.cpp" -o hosted.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
 # with the JDK's own jni.h (the JDK that builds the launcher) and compat/jni's jni_md.h
 JNI_INCLUDE=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/include
@@ -76,7 +79,8 @@ BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "
 # stack (Run.STACK, 256 MB, ~2.5-3 KB a level), and error 11 must come before it runs out;
 # with 8 MB, ~104,000 levels, it did not always (FORWARD.testGroup, 18/11/2026)
 LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-mman -Wl,--max-memory=2147483648 -Wl,-z,stack-size=2097152"
-LF="$WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
+# --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names)
+LF="-Wl,--wrap=__wasilibc_find_relpath_alloc $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
 sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-threads.cmake" > toolchain.cmake
 # a fresh tree: configure first without our objects, which need the interpreter's own
 # symbols (RexxCreateInterpreter...) and make CMake's compiler checks fail to link; the

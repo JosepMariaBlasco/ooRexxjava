@@ -23,7 +23,7 @@ import java.util.Map;
  */
 final class Host {
     // SysWasmHost.hpp's flags
-    static final int INPUT = 1, OUTPUT = 2, ERROR = 4, SAME = 8;
+    static final int INPUT = 1, OUTPUT = 2, ERROR = 4, SAME = 8, VERBATIM = 16;
     static final int UNKNOWN_COMMAND = 127;
 
     /** What the last command of this thread collected: [0] output, [1] error output. */
@@ -50,12 +50,16 @@ final class Host {
                     rs[which] = null;
                     return null;
                 }),
+            // whether the host is Windows: the interpreter then has Windows' names and
+            // shell (compat/orx_wasi_hosted.cpp, orx_wasi_fs.c)
+            new HostFunction("rexxjvm", "host_windows", List.of(), i32,
+                (inst, a) -> new long[] { WinPath.WINDOWS ? 1 : 0 }),
             new HostFunction("rexxjvm", "executable_path", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
-                                              WinPath.toGuest(System.getProperty("rexxjvm.executable"))) }),
+                                              System.getProperty("rexxjvm.executable")) }),
             new HostFunction("rexxjvm", "library_directory", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
-                                              WinPath.toGuest(libraryDirectory())) }),
+                                              libraryDirectory()) }),
             new HostFunction("rexxjvm", "platform_fact", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[1], (int) a[2], Platform.fact((int) a[0])) }),
             new HostFunction("rexxjvm", "signal_wait", i32, i32, (inst, a) -> new long[] { signalWait((int) a[0]) }));
@@ -168,7 +172,7 @@ final class Host {
         }
         String cwd = cwdP == 0 ? null : m.readCString(cwdP, StandardCharsets.UTF_8);
         if (WinPath.WINDOWS) cwd = WinPath.toHost(cwd);
-        if (WinPath.WINDOWS && !windows(argv, env, cwd)) return UNKNOWN_COMMAND;
+        if (WinPath.WINDOWS && !windows(argv, env, cwd, (flags & VERBATIM) != 0)) return UNKNOWN_COMMAND;
         // Java looks a bare name up in the JVM's own PATH, not in the one the command
         // gets: a server's runs would find commands in the PATH of whoever started the
         // server. Look it up here in the command's PATH, as execvp does natively.
@@ -283,62 +287,29 @@ final class Host {
     }
 
     /**
-     * Windows: a command as the module gives it, in the host's form; false if there is
-     * no such command. The shells' environments come as "/bin/NAME -c command"
-     * (SystemCommands.cpp): "" ADDRESS SYSTEM, COMMAND and SH as /bin/sh, which here is
-     * cmd.exe (%ComSpec%), as natively on Windows (and /bin/cmd, should the interpreter
-     * ever have an ADDRESS CMD: the Unix one has none, it is Error 3); any other shell
-     * (bash, pwsh, powershell) is looked up in PATH and given "-c" as it is. ADDRESS
-     * PATH's command name is looked up in PATH with PATHEXT. The command's PATH, HOME,
-     * TMPDIR and name go back to the host's form, and so do the drives' paths in a
-     * shell's command line (WinPath.commandToHost) and ADDRESS PATH's arguments that
-     * are one (WinPath.argToHost).
+     * Windows: the program of a command as the module gives it (the interpreter has
+     * Windows' names there: platform/hosted's windowsHostShell()), found; false if there
+     * is no such program. A shell's command comes as "%ComSpec% /d /s /c "command"",
+     * verbatim: cmd.exe takes away the first and the last quote and runs the rest as
+     * typed, and Java passes a quoted argument as it is. Any other program (a shell by
+     * name with "-c", ADDRESS PATH's) is looked up in the command's PATH with PATHEXT.
      */
-    static boolean windows(List<String> argv, Map<String, String> env, String cwd) {
+    static boolean windows(List<String> argv, Map<String, String> env, String cwd, boolean verbatim) {
         String path = null;
         for (Map.Entry<String, String> e : env.entrySet())
             if (e.getKey().equalsIgnoreCase("PATH")) path = e.getValue();
-        env.keySet().removeIf(k -> k.equalsIgnoreCase("PATH"));
-        if (path != null) {
-            path = WinPath.listToHost(path);
-            env.put("PATH", path);
-        }
-        // HOME and TMPDIR: the module has them in its form (Run), the command in the host's
-        for (String k : new String[] { "HOME", "TMPDIR" }) {
-            String v = env.get(k);
-            if (v != null) env.put(k, WinPath.toHost(v));
-        }
         String a0 = argv.get(0);
-        if (a0.startsWith("/bin/") && argv.size() == 3 && argv.get(1).equals("-c")) {
-            String shell = a0.substring(5).toLowerCase(java.util.Locale.ROOT);
-            if (shell.equals("sh") || shell.equals("cmd")) {
-                String comspec = null;
-                for (Map.Entry<String, String> e : env.entrySet())
-                    if (e.getKey().equalsIgnoreCase("ComSpec")) comspec = e.getValue();
-                if (comspec == null) comspec = System.getenv("ComSpec");
-                if (comspec == null) comspec = "cmd.exe";
-                // /s /c "command": cmd.exe takes away the first and the last quote, and
-                // runs the rest as typed; Java passes a quoted argument as it is
-                String command = WinPath.commandToHost(argv.get(2));
-                argv.clear();
-                argv.addAll(List.of(comspec, "/s", "/c", "\"" + command + "\""));
-                return true;
-            }
-            String exe = searchWindows(shell, path, cwd);
-            if (exe == null) return false;
-            argv.set(0, exe);
-            return true;
-        }
-        a0 = WinPath.toHost(a0);
-        if (a0.indexOf('\\') < 0 && a0.indexOf(':') < 0) {
+        if (a0.indexOf('\\') < 0 && a0.indexOf('/') < 0 && a0.indexOf(':') < 0) {
             String exe = searchWindows(a0, path, cwd);
-            if (exe == null) return false;
+            if (exe == null) {
+                if (!verbatim) return false;
+                exe = a0;                     // cmd.exe: the system finds it
+            }
             a0 = exe;
         } else if (!new File(a0).isAbsolute() && cwd != null) {
             a0 = new File(cwd, a0).getPath();
         }
         argv.set(0, a0);
-        for (int i = 1; i < argv.size(); i++) argv.set(i, WinPath.argToHost(argv.get(i)));
         return true;
     }
 

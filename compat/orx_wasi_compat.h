@@ -69,6 +69,8 @@ int orx_wasi_utimes(const char *, const struct timeval [2]);
 int orx_wasi_utime(const char *, const struct utimbuf *);
 int orx_wasi_chdir(const char *);
 int orx_wasi_symlink(const char *, const char *);
+char *orx_wasi_getcwd(char *, size_t);
+char *orx_wasi_realpath(const char *__restrict, char *__restrict);
 #ifdef __cplusplus
 }
 #endif
@@ -84,6 +86,9 @@ int orx_wasi_symlink(const char *, const char *);
 #define utime(p, t)   orx_wasi_utime(p, t)
 #define chdir(p)      orx_wasi_chdir(p)
 #define symlink(t, l) orx_wasi_symlink(t, l)
+/* on a Windows host, the interpreter's names (C:\dir), not WASI's (/c/dir) */
+#define getcwd(b, s)  orx_wasi_getcwd(b, s)
+#define realpath(p, r) orx_wasi_realpath(p, r)
 #ifdef __cplusplus
 /* libc++ declares std::abs(long) and std::exception_ptr only in these */
 #include <cstdlib>
