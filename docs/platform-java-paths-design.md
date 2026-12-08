@@ -11,6 +11,11 @@
 > `SysFileSystem.cpp` (7 December, `ea677a2`) are removed. The aim below
 > (paths as native ooRexx's on each system) and the baseline
 > (`tests/probe/names.rex`, `results/names/`) stand.
+>
+> Done the same day (`compat/orx_wasi_hosted.cpp`, `compat/orx_wasi_fs.c`): the
+> probe on Windows differs from native in 85 of 586 lines, from 376; what is left
+> is listed in `results/names/README.md` and is 0001's to decide, or the end of
+> line (CR LF), which is still to do.
 
 **Status: agreed by the user (7/12/2026): the thin C++ with the JVM
 deciding, and CRLF on a Windows host. Done so far (order 1, in part):

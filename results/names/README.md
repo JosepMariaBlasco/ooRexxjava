@@ -25,3 +25,29 @@ On Windows, by section (lines that differ, of the section's):
 | what is left | 1 | 1 |
 
 To compare two outputs: `diff <(grep -v '^who:' a.out) <(grep -v '^who:' b.out)`.
+
+## With Windows' names (8/12/2026)
+
+On r13877 with oorexxwasm's 0001, the interpreter given `windowsHostFileNames()` and
+`windowsHostShell()` on a Windows host (`windows-java-r13877-windows-names.out`,
+windows-probe.yml run 48104986935, against the same native output): **85 of 586**
+lines differ.
+
+| Section | Differ | Of |
+|---|---:|---:|
+| facts | 3 | 13 |
+| names: `qualify`, `FILESPEC`, `.File` | 49 | 359 |
+| files | 18 | 60 |
+| `SysFileTree`, `.File~list` | 2 | 67 |
+| search | 2 | 13 |
+| `directory()` | 1 | 24 |
+| making, copying, moving, deleting | 6 | 24 |
+| writing with a name | 4 | 5 |
+
+By cause: the end of line, LF for CR LF (2 facts, the 18 of files, the 4 of writing);
+`~` expanded where native Windows leaves it (12 names, 1 fact, 1 `directory()`); names
+Windows' functions treat specially (37 lines: a final period or space, `C:` alone, a
+share's root, `NUL`, `CON`, `COM1`, `\\?\`, `\\abs\\x`); the case of an existing
+file's name, as given and not as stored (2 of search, and in files); `*.*` not matching
+a name without a period (2); `.hidden` hidden by its name (in files); errno for
+Windows' return codes (6).

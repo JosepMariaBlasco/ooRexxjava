@@ -419,23 +419,33 @@ and the tools' `.cmd` (`launchers/windows/`, which `build.sh` copies into
 `.github/workflows/windows.yml` runs `tests/windows/run.ps1` on a Windows runner
 with Java 21 and 25, over the saved build's `rexx.wasm`.
 
-The interpreter is a Unix one (WASI), so on Windows each drive is a directory of
-its file system, as in MSYS and Git Bash: `C:\Users\x` is `/c/Users/x`
-(`host/.../WinPath.java`). The launcher translates where Windows paths come in or
-go out: the current directory, `PATH` (`;` and `:`), the program's name on the
-command line (`rexx C:\x\p.rex`, `rexx sub\p.rex`), `.RexxInfo~executable` and
-`~libraryPath`, `HOME` and `TMPDIR` (from `USERPROFILE` and `TEMP` when they are
-not set: `qualify('~')`, `cd ~` and temporary files, which would otherwise go to
-`/tmp`), and a command's name, directory, `PATH`, `HOME` and `TMPDIR`. In a
-command line for `cmd.exe`, every word that is a path on a drive (`/c`,
-`/d/a/x`) goes to Windows' form (`"/d/a/rexx.cmd" p < /d/in` runs as
-`"D:\a\rexx.cmd" p < D:\in`), and so do `ADDRESS PATH`'s arguments that are one;
-other environment variables stay as Windows has them (`TEMP` is `C:\...`).
+Since 08/12/2026 the interpreter has Windows' file names on Windows, as native
+ooRexx: `C:\dir\file` in `directory()`, `qualify()`, `PARSE SOURCE`, stream names, the
+`File` class, `SysFileTree` and `.RexxInfo`; a program may give a name with either
+slash, `C:file` or `\dir`; `PATH` is Windows' (`;`), `~` is `USERPROFILE`, the
+temporary directory is `TEMP`'s, and the environment's names do not differ by case.
+The rules are not ours: they are oorexxwasm's patch 0001 (`platform/hosted`,
+`windowsHostFileNames()` and `windowsHostShell()`, the ones Node on Windows uses),
+which `compat/orx_wasi_hosted.cpp` gives the interpreter when the JVM runs on
+Windows. Underneath, WASI has no drives: the launcher preopens each one as a
+directory (`/c`, `/d`: `host/.../WinPath.java`), and `compat/orx_wasi_fs.c` is the one
+place where a name of the interpreter's becomes the one WASI knows (wasi-libc's
+resolution of every name, wrapped at link time) and back (`getcwd`, `realpath`).
+Before that date the interpreter saw Windows as MSYS does (`C:\Users\x` was
+`/c/Users/x`), and the launcher translated at the borders.
 
-Commands: `ADDRESS SYSTEM`, `COMMAND`, `""` and `SH` run through `%ComSpec%`
-(`cmd.exe /s /c`), as natively on Windows; `ADDRESS BASH` and the other shells are
-looked up in `PATH` (Git Bash's `bash`, say); `ADDRESS PATH` looks the command up
-with `PATHEXT`. There is no `ADDRESS CMD`: the Unix interpreter does not have it.
+Commands: the default environment is `CMD`; `ADDRESS CMD`, `SYSTEM`, `COMMAND` and
+`""` run through `%ComSpec%` (`cmd.exe /d /s /c`), the command as it is, as natively
+on Windows; `ADDRESS BASH` and the other shells are looked up in `PATH` (Git Bash's
+`bash`, say); `ADDRESS PATH` looks the command up with `PATHEXT`.
+
+What still differs from native ooRexx on Windows (`tests/probe/names.rex`,
+`results/names/`: 85 of 586 lines, from 376): the end of line (`.endOfLine` and what
+`lineout` writes are LF, not CR LF); `~` (native Windows does not expand it); names
+that end with a period or a space, a drive alone (`C:`), a share's root and device
+names (`NUL`, `CON`), which Windows' own functions treat specially; the case of an
+existing file's name as given, not as stored; and the return codes of `SysMkDir`,
+`SysFileDelete` and the like, which are errno's and not Windows'.
 
 ooRexx's test suite (test/trunk r13359) on Windows, Java 25, one JVM per group
 (`.github/workflows/windows-suite.yml`, on demand; `dist-test/` with its tools'
@@ -524,6 +534,10 @@ new); every other group as on r13843.
 On ooRexx r13877 with test/trunk r13877 (08/12/2026,
 `results/suite-jvm-r13877-windows-java25-server.csv`, run 48100712372): **418 of 443**,
 25,933 tests, 25 failures, 15 errors: the same twelve groups and ooSockets' thirteen.
+With Windows' names (08/12/2026, `results/suite-jvm-r13877-windows-java25-names.csv`,
+run 48108072012): **417 of 443**, 32 failures, 15 errors. `CALL` passes now; `ADDRESS`
+(the function) and `rxQueue` fail: the suite takes a platform that is not named Windows
+for a Unix (it expects `sh` as the default environment, `pwd`, case-sensitive names).
 
 Endive 1.2.0's WASI read files' attributes through a view Windows does not have
 (`"unix:*"`), and every `stat` failed there; until Endive 1.3.0, which has the fix
