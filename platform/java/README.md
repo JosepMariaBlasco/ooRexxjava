@@ -8,16 +8,17 @@ ooRexx chooses its platform code by directory (`platform/unix`,
 directory in their place, with the same paths from the tree's root
 (`interpreter/platform/java/SysFileSystem.cpp`, say).
 
-Taken so far (`docs/platform-java-paths-design.md`):
+Its own files today (`docs/platform-java-paths-design.md`):
 
+- `rexxapi/common/platform/java/SysHostConnection.cpp`, `.hpp` (new): the
+  Rexx API server shared between processes over the host's connections, and
+  the `HostApiDaemon` that `platform/hosted` asks for it.
 - `common/platform/java/SysJavaHost.hpp` (new): the host's facts, asked of
-  the launcher (`host/.../Platform.java`) when the process starts.
-- `interpreter/platform/java/SysFileSystem.cpp`: unix's of r13856 with the
-  separators and the end of line asked of the host, and the rules of names
-  asked of it too (`host/.../Names.java`): the full name of a file, `~`, the
-  searches, case, hidden files, the roots, the temporary directory. The
-  operations on files (exists, delete, copy, dates...) are still unix's code
-  over WASI and `compat/`.
+  the launcher (`host/.../Platform.java`). Nothing includes it since 8/12/2026.
+
+It has no file taken from `platform/unix`: since 8/12/2026 (r13877) what
+differs between hosts is asked by unix's own code of `platform/hosted`
+(oorexxwasm's 0001, on its way to ooRexx's SVN), and JAVA answers there.
 
 A file taken no longer follows trunk's: when the base revision moves,
 compare unix's old and new versions of each file here and carry the

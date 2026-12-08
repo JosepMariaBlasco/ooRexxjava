@@ -1,5 +1,17 @@
 # The JAVA platform, step 2: names of files (design, 7/12/2026)
 
+> **8 December 2026: superseded in its means, not in its aim.** oorexxwasm's
+> patch 0001 (r13877, on its way to ooRexx's SVN) has the same thing as
+> shared code: `platform/unix` asks `platform/hosted` where hosts differ, and
+> a host answers with objects (`HostFileNames`, `HostShell`, `HostApiDaemon`).
+> What a Windows host answers is there too (`windowsHostFileNames()`,
+> `windowsHostShell()`), measured with the suite under Node on Windows. The
+> user decided that JAVA uses it: on a JVM on Windows we give those objects,
+> instead of rules of our own in Java. `rexxjvm.Names` and JAVA's own
+> `SysFileSystem.cpp` (7 December, `ea677a2`) are removed. The aim below
+> (paths as native ooRexx's on each system) and the baseline
+> (`tests/probe/names.rex`, `results/names/`) stand.
+
 **Status: agreed by the user (7/12/2026): the thin C++ with the JVM
 deciding, and CRLF on a Windows host. Done so far (order 1, in part):
 `SysJavaHost.hpp` and `rexxjvm.Platform` (the host's facts), JAVA's own
