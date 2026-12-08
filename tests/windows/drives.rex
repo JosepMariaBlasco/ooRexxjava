@@ -1,7 +1,7 @@
-/* another drive, through TEMP (on C: in GitHub's runners, the checkout on D:) */
-parse value value('TEMP', , 'ENVIRONMENT') with d ':' rest
-temp = '/'lower(d) || translate(rest, '/', '\')
-f = temp'/rexxj-drive-test.txt'
+/* another drive, through TEMP (on C: in GitHub's runners, the checkout on D:), by its Windows name */
+temp = value('TEMP', , 'ENVIRONMENT')
+parse var temp d ':' .
+f = temp'\rexxj-drive-test.txt'
 do
   call lineout f, 'on' d; call lineout f
   say linein(f) (stream(f, 'C', 'query exists') == f)

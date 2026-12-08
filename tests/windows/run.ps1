@@ -34,7 +34,7 @@ Check "another drive, SysFileTree, directory()" "on C 1|0 1|1|1" ($out -join "|"
 $out = & $rexx cmds.rex 2>$null
 Check "commands" "3|1 o|""a b""|127" ($out -join "|")
 $out = & $rexx paths.rex 2>$null
-Check "HOME, TMPDIR, drives' paths in commands" "1 1 1|1 1|0 0 3" ($out -join "|")
+Check "~, the temporary directory, paths in commands" "1 1 1|1 1|0 0 3" ($out -join "|")
 $out = "line1" | & $rexx io.rex 2>&1
 Check "standard input, a command's input and error" "[line1]|1 banana|1 oops" ($out -join "|")
 $out = & $rexx nested.rex 2>$null
