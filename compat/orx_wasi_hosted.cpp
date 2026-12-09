@@ -25,3 +25,10 @@ extern "C" int orxWasmEnvironmentCaseless()
 {
     return orx_wasi_windows();
 }
+
+// the end of line of a Windows host's text files (SysWasmHost.hpp): what LINEOUT
+// writes, .endOfLine and .RexxInfo~endOfLine; elsewhere Unix's
+extern "C" const char *orxWasmLineEnd(void)
+{
+    return orx_wasi_windows() ? "\r\n" : NULL;
+}
