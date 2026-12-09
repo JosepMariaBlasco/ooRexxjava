@@ -58,3 +58,10 @@ ooRexx's trunk r13881 has the generic layer that oorexxwasm's 0001 carried; buil
 with nothing of oorexxwasm's: Linux as native line for line; Windows
 (`windows-java-r13881.out`, windows-probe.yml run 48266079980) the same as
 `windows-java-r13877-windows-names.out`, line for line.
+
+## With CR LF (9/12/2026)
+
+On a Windows host the end of line is CR LF (`orxWasmLineEnd()`, crlf branch):
+`windows-java-r13881-crlf.out` (windows-probe.yml run 48272673869) differs from native in
+**64 of 586** lines, from 85: every line of the end of line is as native (the 2 facts, the
+4 of writing, and the sizes in files); what remains is the rest of the list above.

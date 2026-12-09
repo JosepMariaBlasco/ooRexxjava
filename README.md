@@ -444,9 +444,20 @@ Commands: the default environment is `CMD`; `ADDRESS CMD`, `SYSTEM`, `COMMAND` a
 on Windows; `ADDRESS BASH` and the other shells are looked up in `PATH` (Git Bash's
 `bash`, say); `ADDRESS PATH` looks the command up with `PATHEXT`.
 
+The end of line is Windows' too (9/12/2026): what `lineout` writes, `.endOfLine`,
+`.RexxInfo~endOfLine`, `Array~makeString`'s and `toString`'s default separator and the
+lines `ADDRESS ... WITH INPUT` sends are CR LF, as natively. The host answers
+(`orxWasmLineEnd()`, `compat/orx_wasi_hosted.cpp`) and our patch asks it where trunk's
+unix code has a fixed `"\n"`; `.endOfLine` and `.RexxInfo~endOfLine` are kept in the
+image, so they are asked at start-up and at run time. Reading needs nothing: unix's
+`SysFile::gets` already takes CR LF as one line end. The suite on Windows
+(`suite-jvm-r13881-windows-java25-crlf.csv`, run 48272670761): **416 of 443**, every
+group as before but `environmentEntries`, which expects LF because the suite takes
+`JAVA` for a Unix; Linux unchanged (`suite-jvm-r13881-crlf-server.csv`, 430 of 443).
+
 What still differs from native ooRexx on Windows (`tests/probe/names.rex`,
-`results/names/`: 85 of 586 lines, from 376): the end of line (`.endOfLine` and what
-`lineout` writes are LF, not CR LF); `~` (native Windows does not expand it); names
+`results/names/`: 64 of 586 lines, from 85 before CR LF and 376 before Windows' names):
+`~` (native Windows does not expand it); names
 that end with a period or a space, a drive alone (`C:`), a share's root and device
 names (`NUL`, `CON`), which Windows' own functions treat specially; the case of an
 existing file's name as given, not as stored; and the return codes of `SysMkDir`,
@@ -695,7 +706,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13881 or later: the generic WebAssembly layer, `platform/hosted`, is there; until 09/12/2026 it came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13881 or later: the generic WebAssembly layer, `platform/hosted`, is there; until 09/12/2026 it came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). rxsock's two sources (the host's sockets, `AF_INET`'s number) and, since 09/12/2026, a Windows host's CR LF: the host function `orxWasmLineEnd()` (`SysWasmHost.hpp`) and the seven places that ask it (`SysFile::putLine`, `SysFileSystem::getLineEnd`, `.RexxInfo~endOfLine`, `.endOfLine` at start-up, `Array~makeString`, `ADDRESS WITH INPUT`), proposed to `oorexxwasm` for trunk. Everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `oorexxwasm`'s `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |
