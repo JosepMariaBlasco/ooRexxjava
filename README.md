@@ -150,6 +150,10 @@ that fail (not in `dist/`); every other group as on r13843.
 On ooRexx r13877 with test/trunk r13877 (08/12/2026, `suite-jvm-r13877-server.csv`), with
 oorexxwasm's 0001 as it goes to ooRexx's SVN (`platform/hosted`): **430 of 443**, 25,933
 tests, 0 failures; ooSockets' thirteen groups are the ones that fail.
+On ooRexx r13881 with test/trunk r13881 (09/12/2026, `suite-jvm-r13881-server.csv`), the
+first trunk with the generic WebAssembly layer, and nothing of oorexxwasm's: **430 of
+443**, 25,933 tests, 0 failures, every group as on r13877; the names probe as native
+line for line.
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,
@@ -184,11 +188,10 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13877 from SourceForge,
-[`oorexxwasm`](https://github.com/JosepMariaBlasco/oorexxwasm)'s generic
-WebAssembly layer, its `patches/0001-wasm-generic-layer.patch`, from the
-commit `OOREXXWASM_REV` in `build.sh`, BSF4ooRexx's SVN `branches/850` at
-the revision `BSF_REV` from SourceForge, Maven Central).
+access (wasi-sdk 34, ooRexx trunk r13881 from SourceForge, which has the
+generic WebAssembly layer, `platform/hosted`, since that revision,
+BSF4ooRexx's SVN `branches/850` at the revision `BSF_REV` from SourceForge,
+Maven Central).
 The result is `dist/`, self-contained: `dist/rexxj program.rex` runs a
 Rexx program.
 
@@ -690,7 +693,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi-on-top-of-oorexxwasm-0001.patch` | The WASI patch, applied on top of `oorexxwasm`'s `patches/0001-wasm-generic-layer.patch` (its generic WebAssembly layer, `platform/hosted`, on its way to ooRexx's SVN). Since 08/12/2026 two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is 0001's options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13881 or later: the generic WebAssembly layer, `platform/hosted`, is there; until 09/12/2026 it came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `oorexxwasm`'s `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |

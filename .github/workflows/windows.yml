@@ -19,7 +19,7 @@ jobs:
           # is left out: it builds the jar and the launchers too
           C=' (0001-[^ ]*\.patch|wasi-p1-threads\.cmake|compat/.*)$'
           grep -E "$C" "$RUNNER_TEMP/saved/MANIFEST" > "$RUNNER_TEMP/saved.c"
-          (git ls-files -- 0001-wasi-on-top-of-oorexxwasm-0001.patch wasi-p1-threads.cmake compat \
+          (git ls-files -- 0001-wasi.patch wasi-p1-threads.cmake compat \
              | LC_ALL=C sort | xargs sha256sum) | grep -E "$C" > "$RUNNER_TEMP/now.c"
           diff "$RUNNER_TEMP/saved.c" "$RUNNER_TEMP/now.c" \
             || { echo "::error::the saved build is for other C sources: rebuild and publish it"; exit 1; }

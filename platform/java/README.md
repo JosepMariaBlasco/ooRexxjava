@@ -18,7 +18,8 @@ Its own files today (`docs/platform-java-paths-design.md`):
 
 It has no file taken from `platform/unix`: since 8/12/2026 (r13877) what
 differs between hosts is asked by unix's own code of `platform/hosted`
-(oorexxwasm's 0001, on its way to ooRexx's SVN), and JAVA answers there.
+(in ooRexx's trunk since r13881; until then, oorexxwasm's 0001), and JAVA
+answers there.
 
 A file taken no longer follows trunk's: when the base revision moves,
 compare unix's old and new versions of each file here and carry the

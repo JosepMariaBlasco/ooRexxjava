@@ -7,14 +7,6 @@ WORK=${1:-$HOME/oorexx-jvm}
 mkdir -p "$WORK" && cd "$WORK"
 [ -d wasi-sdk-34.0-x86_64-linux ] || { curl -sSLf -o wasi-sdk.tar.gz https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz; tar xzf wasi-sdk.tar.gz; }
 W=$WORK/wasi-sdk-34.0-x86_64-linux
-# oorexxwasm's generic WebAssembly layer (its 0001, the only patch a WASI build applies),
-# from a fixed commit (its HEAD moves with the family's revision)
-OOREXXWASM_REV=9d3957a0175d47b72dcbce4126d9a3057495beb4
-if [ "$(git -C oorexxwasm rev-parse HEAD 2>/dev/null)" != "$OOREXXWASM_REV" ]; then
-  rm -rf oorexxwasm && git init -q oorexxwasm
-  git -C oorexxwasm fetch -q --depth 1 https://github.com/JosepMariaBlasco/oorexxwasm "$OOREXXWASM_REV"
-  git -C oorexxwasm checkout -q FETCH_HEAD
-fi
 # BSF4ooRexx (Rony G. Flatscher's ooRexx-Java bridge, Apache 2.0), layer 1 of Java from
 # Rexx: its native library compiled into rexx.wasm, its Java classes and BSF.CLS as they
 # are, from a fixed revision of its SVN branch 850 on SourceForge (r1131: Rony's id2x fix
@@ -25,16 +17,16 @@ if [ "$(cat BSF4ooRexx/.svn-rev 2>/dev/null)" != "$BSF_REV" ]; then
   svn export -q -r "$BSF_REV" https://svn.code.sf.net/p/bsf4oorexx/code/branches/850 BSF4ooRexx.tmp
   echo "$BSF_REV" > BSF4ooRexx.tmp/.svn-rev && mv BSF4ooRexx.tmp BSF4ooRexx
 fi
-# ooRexx's trunk, from a fixed revision; the patches only on a fresh export: applying
-# them again to a patched tree breaks it. An export is no working copy, so CMake cannot
+# ooRexx's trunk, from a fixed revision (since r13881 it has the generic WebAssembly
+# layer, platform/hosted, that oorexxwasm's 0001 carried); our patch only on a fresh
+# export: applying it again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=13877
+OOREXX_REV=13881
 if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   rm -rf oorexx oorexx.tmp
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
-  (cd oorexx.tmp && patch -p1 -s < ../oorexxwasm/patches/0001-wasm-generic-layer.patch \
-                 && patch -p1 -s < "$HERE/0001-wasi-on-top-of-oorexxwasm-0001.patch")
+  (cd oorexx.tmp && patch -p1 -s < "$HERE/0001-wasi.patch")
   echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
 # the JAVA platform (platform/java, which our patch has CMake use): a mirror of
@@ -58,7 +50,7 @@ CF="-isystem $C -include $C/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/java \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
-# JAVA's answers to platform/hosted (0001): on a Windows host, Windows' names and shell
+# JAVA's answers to platform/hosted: on a Windows host, Windows' names and shell
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/java \
   -I oorexx/common -I oorexx/interpreter/platform/hosted -c "$C/orx_wasi_hosted.cpp" -o hosted.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
@@ -81,7 +73,7 @@ BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "
 LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-mman -Wl,--max-memory=2147483648 -Wl,-z,stack-size=2097152"
 # --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names)
 LF="-Wl,--wrap=__wasilibc_find_relpath_alloc $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
-# 0001's options for a WebAssembly build: JAVA's platform directory (scripts/platform-java.sh),
+# trunk's options for a WebAssembly build: JAVA's platform directory (scripts/platform-java.sh),
 # its API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
 # calls go to the host: compat/orx_wasi_net.h, orx_wasi_fs.c)
 JAVA_PLATFORM="-DORX_PLATFORM_DIR=platform/java -DORX_WASM_REXXAPI_SOURCES=$WORK/oorexx/rexxapi/common/platform/java/SysHostConnection.cpp -DORX_WASM_SYSTEM_PACKAGES=ON"

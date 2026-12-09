@@ -29,7 +29,7 @@ on:
         default: '25'
       test_rev:
         description: test/trunk revision
-        default: '13877'
+        default: '13881'
       server:
         description: Through the warm JVM (rexxjs.exe), as on Linux
         default: 'true'
@@ -45,7 +45,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/saved" && git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/saved"
           C=' (0001-[^ ]*\.patch|wasi-p1-threads\.cmake|compat/.*)$'
           grep -E "$C" "$RUNNER_TEMP/saved/MANIFEST" > "$RUNNER_TEMP/saved.c"
-          (git ls-files -- 0001-wasi-on-top-of-oorexxwasm-0001.patch wasi-p1-threads.cmake compat \
+          (git ls-files -- 0001-wasi.patch wasi-p1-threads.cmake compat \
              | LC_ALL=C sort | xargs sha256sum) | grep -E "$C" > "$RUNNER_TEMP/now.c"
           diff "$RUNNER_TEMP/saved.c" "$RUNNER_TEMP/now.c" \
             || { echo "::error::the saved build is for other C sources: rebuild and publish it"; exit 1; }
