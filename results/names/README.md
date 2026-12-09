@@ -65,3 +65,8 @@ On a Windows host the end of line is CR LF (`orxWasmLineEnd()`, crlf branch):
 `windows-java-r13881-crlf.out` (windows-probe.yml run 48272673869) differs from native in
 **64 of 586** lines, from 85: every line of the end of line is as native (the 2 facts, the
 4 of writing, and the sizes in files); what remains is the rest of the list above.
+
+## On r13890 (9/12/2026)
+
+The end of line is trunk's since r13889 (our proposal); `windows-java-r13890.out`
+(run 48311564115) is the same as `windows-java-r13881-crlf.out` line for line.
