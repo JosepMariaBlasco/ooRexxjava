@@ -3,7 +3,7 @@
    case that the host does not watch ends the process (the last line printed
    says which). */
 say "recursion:" recursion()
-do c over .array~of("parens 100000", "parens 1000000", "not 100000", "calls 10000", "calls 50000")
+do c over .array~of("parens 100000", "parens 1000000", "not 100000", "not 1000000", "calls 10000", "calls 50000", "calls 100000")
   call charout , c": "
   say one(c)
 end
