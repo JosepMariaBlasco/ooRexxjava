@@ -190,7 +190,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13890 from SourceForge, which has the
+access (wasi-sdk 34, ooRexx trunk r13906 from SourceForge, which has the
 generic WebAssembly layer, `platform/hosted`, since r13881, and the host's end of
 line since r13889,
 BSF4ooRexx's SVN `branches/850` at the revision `BSF_REV` from SourceForge,
@@ -711,11 +711,18 @@ of Java stack, `-Drexxjvm.stackreserve`); when it does not, Error 11, which `SIG
 SYNTAX` traps, as natively. A question costs about 50 µs; recursion pays it only when
 it goes deeper than ever before, a parse every 8 levels of nesting.
 `tests/probe/deep.rex` shows what each case ends in (natively all are Error 11 or
-work). Two cases are the core's, not the host's: nested function calls'
-arguments (`f(f(f(...)))`) and unary operators (`\\\\...1`) check no stack while
-they are evaluated; past about 65,400 levels of `f(` the module's C stack wraps
-(out of bounds memory access, exit 1). Sent to oorexxwasm, which is fixing the
-second for trunk (9/12/2026).
+work). Two cases were the core's, not the host's: nested function calls'
+arguments (`f(f(f(...)))`) and unary operators (`\\\\...1`) checked no stack
+while they were evaluated, and past about 65,400 levels of `f(` the module's C
+stack wrapped (out of bounds memory access, exit 1). Since trunk r13905
+(`bugs:#2216`) every term knows its depth and checks every 32 levels: `f(` at
+100,000 and 1,000,000 levels is Error 11, `\\\\` at 2,000,000 works, on Linux and
+on Windows (run 48346636324). A very long chain of prefix operators now pays a
+question every 8 of them in the parse (`\\\\` at 1,000,000: 13 s, from 1.4 s);
+ordinary code does not change. Suite on test/trunk r13906: Linux **430 of 444**,
+25,946 tests (`suite-jvm-r13906-server.csv`); Windows **416 of 444**
+(`suite-jvm-r13906-windows-java25.csv`, run 48346494283), every group as before
+but `SysSleep`, which comes and goes.
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
@@ -728,7 +735,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13890 or later: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13906 or later: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |
