@@ -224,3 +224,15 @@ void orxWasmStartSignals(void)
 {
     orxWasiStartSignals();
 }
+
+/* Whether the Java stack of the thread that runs this code is running low
+   (SysWasmHost.hpp): Endive's frames live there, so a deep nesting would end in
+   the JVM's StackOverflowError; the interpreter asks this every few levels and
+   raises Error 11 instead (host/.../StackProbe.java). */
+RXJ_IMPORT(stack_low)
+int rxj_stack_low(void);
+
+int orxWasmNativeStackLow(void)
+{
+    return rxj_stack_low();
+}

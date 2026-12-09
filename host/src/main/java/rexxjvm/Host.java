@@ -54,6 +54,10 @@ final class Host {
             // shell (compat/orx_wasi_hosted.cpp, orx_wasi_fs.c)
             new HostFunction("rexxjvm", "host_windows", List.of(), i32,
                 (inst, a) -> new long[] { WinPath.WINDOWS ? 1 : 0 }),
+            // whether the calling thread's Java stack is running low (StackProbe):
+            // orxWasmNativeStackLow(), compat/orx_wasi_host.c
+            new HostFunction("rexxjvm", "stack_low", List.of(), i32,
+                (inst, a) -> new long[] { StackProbe.low() ? 1 : 0 }),
             new HostFunction("rexxjvm", "executable_path", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
                                               System.getProperty("rexxjvm.executable")) }),
