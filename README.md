@@ -153,7 +153,9 @@ tests, 0 failures; ooSockets' thirteen groups are the ones that fail.
 On ooRexx r13881 with test/trunk r13881 (09/12/2026, `suite-jvm-r13881-server.csv`), the
 first trunk with the generic WebAssembly layer, and nothing of oorexxwasm's: **430 of
 443**, 25,933 tests, 0 failures, every group as on r13877; the names probe as native
-line for line.
+line for line. On Windows (Java 25, run 48266075620,
+`suite-jvm-r13881-windows-java25.csv`) **417 of 443**, every group as on r13877; the names
+probe (run 48266079980) as on r13877, line for line.
 
 Up to test/trunk r13381 that count included, as passed with no tests, the
 groups the suite restricts to Unix (`SysUnix`, `tilde`, `SysGetMessage`,

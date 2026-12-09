@@ -51,3 +51,10 @@ share's root, `NUL`, `CON`, `COM1`, `\\?\`, `\\abs\\x`); the case of an existing
 file's name, as given and not as stored (2 of search, and in files); `*.*` not matching
 a name without a period (2); `.hidden` hidden by its name (in files); errno for
 Windows' return codes (6).
+
+## On r13881 (9/12/2026)
+
+ooRexx's trunk r13881 has the generic layer that oorexxwasm's 0001 carried; built from it
+with nothing of oorexxwasm's: Linux as native line for line; Windows
+(`windows-java-r13881.out`, windows-probe.yml run 48266079980) the same as
+`windows-java-r13877-windows-names.out`, line for line.
