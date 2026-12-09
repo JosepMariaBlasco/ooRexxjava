@@ -712,7 +712,7 @@ SYNTAX` traps, as natively. A question costs about 50 µs; recursion pays it onl
 it goes deeper than ever before, a parse every 8 levels of nesting.
 `tests/probe/deep.rex` shows what each case ends in (natively all are Error 11 or
 work). Two cases are the core's, not the host's: nested function calls'
-arguments (`f(f(f(...)))`) and unary operators (`\\...1`) check no stack while
+arguments (`f(f(f(...)))`) and unary operators (`\\\\...1`) check no stack while
 they are evaluated; past about 65,400 levels of `f(` the module's C stack wraps
 (out of bounds memory access, exit 1). Sent to oorexxwasm, which is fixing the
 second for trunk (9/12/2026).
