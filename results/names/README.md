@@ -70,3 +70,12 @@ On a Windows host the end of line is CR LF (`orxWasmLineEnd()`, crlf branch):
 
 The end of line is trunk's since r13889 (our proposal); `windows-java-r13890.out`
 (run 48311564115) is the same as `windows-java-r13881-crlf.out` line for line.
+
+## On r13933 (10/12/2026)
+
+r13933 canonicalizes a Windows host's names as natively in four more cases: the
+16 lines of `\\server\share`, `\\.\NUL`, `C:` (the current drive) and `//abs//x` are
+native's line for line. `windows-java-r13933.out` (run 48562283463) differs from
+native in **48 of 586** lines, from 64: `~`, names that end in a dot or a space,
+`\\?\C:\x`'s `filespec`, the device names (`NUL`, `CON`, `COM1`), and a few lines of
+files, `SysFileTree`, search, `directory()` and moving/deleting.
