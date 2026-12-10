@@ -45,7 +45,7 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
 diff -ruN oorexx.ref/extensions/rxsock/rxsockfn.cpp oorexx/extensions/rxsock/rxsockfn.cpp
 --- oorexx.ref/extensions/rxsock/rxsockfn.cpp
 +++ oorexx/extensions/rxsock/rxsockfn.cpp
-@@ -101,6 +101,12 @@
+@@ -105,6 +105,12 @@
   *------------------------------------------------------------------*/
  #include "rxsock.h"
  
