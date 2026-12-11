@@ -24,7 +24,9 @@ import java.util.Map;
 final class Host {
     // SysWasmHost.hpp's flags
     static final int INPUT = 1, OUTPUT = 2, ERROR = 4, SAME = 8, VERBATIM = 16;
-    static final int UNKNOWN_COMMAND = 127;
+    /** A command that could not be started: SysWasmHost.hpp's WASM_CMD_NOT_STARTED (since
+     *  r13959; 127 before, which a Windows host takes now for a command's own exit status) */
+    static final int UNKNOWN_COMMAND = -100001;
 
     /** What the last command of this thread collected: [0] output, [1] error output. */
     static final ThreadLocal<byte[][]> results = ThreadLocal.withInitial(() -> new byte[2][]);
