@@ -88,15 +88,18 @@ oorexxwasm's, shared code. Native ooRexx on Windows prints what r13856 printed, 
 for line, on r13954 and on r13957 (windows-native.yml runs 48758314847 and
 48760519527, `program`), so `windows-native-r13856.out` is still the reference.
 `windows-java-r13954.out` (windows-probe.yml run 48758270096) differs from it in **14
-of 586** lines, from 48; `windows-java-r13957.out` (run 48760480037) in **13**, all of
-them the host's:
+of 586** lines, from 48; `windows-java-r13957.out` (run 48760480037) in **13**. None
+of them is our host's: they are decided by the platform's code that every hosted build
+runs (`platform/unix`'s `SysRexxUtil.cpp` and `SysFileSystem.cpp`, which
+`platform/java` copies, and `WindowsFileNames`), which Node on Windows runs too (not
+measured here):
 
-| What | Lines |
-|---|---:|
-| the case of an existing name (`stream`, `SysSearchPath`, `searchPath` give it as asked, native as on disk) | 4 |
-| `.File~isHidden` of a file natively not hidden | 1 |
-| `SysFileTree('*.*', 'DO'/'BO')` misses the directory `dir` | 2 |
-| return codes of `SysMkDir`, `SysFileCopy`, `SysFileDelete`, `SysRmDir` (WASI's errno, native Windows' error codes) | 6 |
+| What | Lines | Where |
+|---|---:|---|
+| the case of an existing name (`stream`, `SysSearchPath`, `searchPath` give it as asked, native as on disk) | 4 | `WindowsFileNames::canonicalize()` does not look at the disk |
+| `.File~isHidden` of `.hidden` (native: not hidden; ours: a name starting with a period) | 1 | `SysFileSystem::isHidden()` |
+| `SysFileTree('*.*', 'DO'/'BO')` misses the directory `dir` (Windows' `*.*` matches a name without a period) | 2 | `SysFileTree` (`RexxUtilCommon.cpp`, the platform's `TreeFinder`) |
+| return codes of `SysMkDir`, `SysFileCopy`, `SysFileDelete`, `SysRmDir` (errno; native: Windows' error codes, 183, 5, 145...) | 6 | `SysRexxUtil.cpp` |
 
 (r13954's fourteenth line was `filespec` of `\\?\C:\x`, native's since r13956.)
 
@@ -108,8 +111,9 @@ rexxj (`<name>-windows-java-r13957.out`, runs 48760489416, 48760497903, 48760507
   runner's `HOME`, set in native's Git Bash, not in rexxj's PowerShell).
 - `trailing-names.rex`: as native but for one line with the current directory's name
   (the probes run from different directories).
-- `device-names.rex`: `qualify()` and FILESPEC as native; ours: `.File`,
-  `stream(…, 'C', 'QUERY EXISTS')` and `SysFileExists` say that a device (`NUL`, `CON`,
-  `COM1`...) does not exist (native: it exists and is a file), and writing to `NUL`
-  fails (`charout` 1, state ERROR; native: READY). The host hands the name to Java as
-  written.
+- `device-names.rex`: as native, line for line, since `d71c93e` (run 48766368839). Before
+  it (run 48760497903) `qualify()` and FILESPEC were native's, but our host said that a
+  device (`NUL`, `CON`, `COM1`...) does not exist and could not write to `NUL`: java.nio
+  opens a device with any path that ends in its name but cannot read its attributes,
+  which Endive's path_open asks for first (`tests/probe/devices/`, run 48764650725).
+  `compat/orx_wasi_fs.c` now keeps a device out of WASI (see its comment).

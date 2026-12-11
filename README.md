@@ -752,9 +752,14 @@ name and take a Windows host down their Unix branch: `TEST_QUALIFY_ARG_WINDOWS_D
 and `TEST_COMMAND_CD` (they expect `~` = `HOME`), and test/trunk r13947's
 `TEST_COMMAND_EXPORT_LONG_NAMES`, `_LONG_VALUE` and `TEST_COMMAND_UNSET` (#2218's, `export`
 and `unset` for a Unix shell). The names probe on Windows differs from native in **13
-of 586** lines, from 48, all of them the host's (`windows-java-r13957.out`, run
-48760480037); what is left, and oorexxwasm's four Windows probes under rexxj (FILESPEC,
-`~` and trailing periods as native; device names do not exist for our host), in
+of 586** lines, from 48 (`windows-java-r13957.out`, run 48760480037), none of them our
+host's: the platform's code that every hosted build runs (the case of a name on disk,
+`isHidden`, `*.*` in `SysFileTree`, RexxUtil's return codes). oorexxwasm's four Windows
+probes under rexxj print what native prints (FILESPEC, `~`, trailing periods, and
+since `d71c93e` the devices: `NUL`, `CON`, `COM1`... exist, and `NUL` takes writes, as
+natively; `compat/orx_wasi_fs.c` keeps them out of WASI, whose path_open asks java.nio
+for attributes a device does not have; Windows suite with it 416/446, the same failures,
+run 48772061261). Details in
 [`results/names/README.md`](results/names/README.md).
 
 Why, and the measurements, in

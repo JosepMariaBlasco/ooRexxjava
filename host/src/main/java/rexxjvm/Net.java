@@ -240,7 +240,8 @@ final class Net {
             c.configureBlocking(false);
             return 0;
         } catch (IOException | RuntimeException x) {
-            // temporary trace: what a listen that fails is told, and what this JVM holds
+            // in a server's log: what a listen that fails is told, and what this JVM holds (the
+            // Windows socket samples' EADDRINUSE, intermittent, 11/12/2026)
             StringBuilder held = new StringBuilder();
             for (Map.Entry<Integer, Sock> e : socks.entrySet()) {
                 Sock o = e.getValue();
