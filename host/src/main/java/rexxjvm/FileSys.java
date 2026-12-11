@@ -282,6 +282,11 @@ final class FileSys {
         if ((mode & 1) != 0) l.add(AccessMode.EXECUTE);
         try {
             p.getFileSystem().provider().checkAccess(p, l.toArray(new AccessMode[0]));
+            // Windows: java.nio ignores a directory's read-only attribute (chmod's, setReadOnly's);
+            // native ooRexx does not (File.testGroup TEST_FILE_READWRITE_DIRECTORY_EXIST)
+            if ((mode & 2) != 0 && WinPath.WINDOWS && Boolean.TRUE.equals(Files.getAttribute(p, "dos:readonly"))) {
+                return EACCES;
+            }
             return 0;
         } catch (IOException | RuntimeException x) {
             return error(x);
