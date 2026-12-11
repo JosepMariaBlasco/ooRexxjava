@@ -112,6 +112,11 @@ public final class Server {
     }
     private static volatile long lastEnd = System.nanoTime();
 
+    /** A line in the server's log, when this JVM is a server (a temporary trace). */
+    static void log(String line) {
+        if (socketPath != null) LOG.println(line);
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
             System.err.println("usage: rexxjvm.Server SOCKET");

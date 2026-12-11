@@ -240,6 +240,14 @@ final class Net {
             c.configureBlocking(false);
             return 0;
         } catch (IOException | RuntimeException x) {
+            // temporary trace: what a listen that fails is told, and what this JVM holds
+            StringBuilder held = new StringBuilder();
+            for (Map.Entry<Integer, Sock> e : socks.entrySet()) {
+                Sock o = e.getValue();
+                held.append(' ').append(e.getKey()).append(o.server != null ? ":server" : o.client != null ? ":client" : ":none")
+                    .append('@').append(o.local);
+            }
+            Server.log("rexxjvm.Net: listen " + s.local + " handle " + h + ": " + x + "; sockets:" + held);
             closeQuietly(s);
             s.server = null;
             return -error(x);
