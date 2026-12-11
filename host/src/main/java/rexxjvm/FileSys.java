@@ -4,6 +4,13 @@ import run.endive.runtime.HostFunction;
 import run.endive.runtime.Memory;
 import run.endive.wasm.types.ValType;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AccessMode;
@@ -72,7 +79,83 @@ final class FileSys {
                                                   path(inst.memory(), (int) a[1])) }),
             new HostFunction("rexxjvm", "file_set_times",
                 List.of(ValType.I32, ValType.I32, ValType.I64, ValType.I64), i32,
-                (inst, a) -> new long[] { setTimes(path(inst.memory(), (int) a[0]), (int) a[1], a[2], a[3]) }));
+                (inst, a) -> new long[] { setTimes(path(inst.memory(), (int) a[0]), (int) a[1], a[2], a[3]) }),
+            // a Windows device (NUL, CON...): orx_wasi_fs.c's own descriptors
+            new HostFunction("rexxjvm", "dev_open", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { devOpen(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
+                                                  a[1] != 0, a[2] != 0) }),
+            new HostFunction("rexxjvm", "dev_read", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { devRead(inst.memory(), (int) a[0], (int) a[1], (int) a[2]) }),
+            new HostFunction("rexxjvm", "dev_write", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { devWrite(inst.memory(), (int) a[0], (int) a[1], (int) a[2]) }),
+            new HostFunction("rexxjvm", "dev_close", List.of(ValType.I32), i32,
+                (inst, a) -> new long[] { devClose((int) a[0]) }));
+    }
+
+    /*
+     * Windows' devices (NUL, CON, COM1...). java.nio opens one by its bare name (or any
+     * path that ends in it) and reads and writes it, but cannot read its attributes, which
+     * Endive's path_open asks for first: orx_wasi_fs.c opens them here instead, by the
+     * device's bare name, and keeps the handle as a descriptor of its own.
+     */
+    private static final Map<Integer, FileChannel> DEVICES = new ConcurrentHashMap<>();
+    private static final AtomicInteger NEXT_DEVICE = new AtomicInteger();
+
+    /** A handle (0 or more) of the device, or minus an error code. */
+    static int devOpen(String name, boolean read, boolean write) {
+        Set<StandardOpenOption> options = EnumSet.noneOf(StandardOpenOption.class);
+        if (read) options.add(StandardOpenOption.READ);
+        if (write) options.add(StandardOpenOption.WRITE);
+        try {
+            FileChannel c = FileChannel.open(Paths.get(name), options);
+            int h = NEXT_DEVICE.getAndIncrement() & 0x3fffffff;
+            DEVICES.put(h, c);
+            return h;
+        } catch (InvalidPathException x) {
+            return -ENOENT;
+        } catch (IOException | UnsupportedOperationException x) {
+            return -error(x);
+        }
+    }
+
+    /** The bytes read into buf (0 at the end), or minus an error code. */
+    static int devRead(Memory m, int h, int buf, int len) {
+        FileChannel c = DEVICES.get(h);
+        if (c == null) return -EINVAL;
+        try {
+            ByteBuffer b = ByteBuffer.allocate(Math.max(0, len));
+            int n = c.read(b);
+            if (n <= 0) return 0;
+            m.write(buf, Arrays.copyOf(b.array(), n));
+            return n;
+        } catch (IOException x) {
+            return -error(x);
+        }
+    }
+
+    /** The bytes written, or minus an error code. */
+    static int devWrite(Memory m, int h, int buf, int len) {
+        FileChannel c = DEVICES.get(h);
+        if (c == null) return -EINVAL;
+        try {
+            ByteBuffer b = ByteBuffer.wrap(m.readBytes(buf, Math.max(0, len)));
+            int n = 0;
+            while (b.hasRemaining()) n += c.write(b);
+            return n;
+        } catch (IOException x) {
+            return -error(x);
+        }
+    }
+
+    static int devClose(int h) {
+        FileChannel c = DEVICES.remove(h);
+        if (c == null) return EINVAL;
+        try {
+            c.close();
+            return 0;
+        } catch (IOException x) {
+            return error(x);
+        }
     }
 
     /** The path at p, or null if the host cannot have it. */

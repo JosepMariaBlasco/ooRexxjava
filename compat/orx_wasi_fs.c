@@ -20,6 +20,8 @@
  *   - symlink: Chicory 1.7.5 takes the target for a path to resolve, and
  *     refuses an absolute one (EACCES): the target is stored as given.
  *   - utimes/utime: as for stat, no time before 1970.
+ *   - open, read, write, lseek, close (wrapped at link time, -Wl,--wrap): a
+ *     Windows device's name (NUL, CON...), which WASI cannot open (see below).
  *
  * Also, an empty path names nothing (ENOENT), as in POSIX; under WASI it was
  * the preopened directory itself.
@@ -30,6 +32,8 @@
  */
 
 #include <errno.h>
+#include <stdarg.h>
+#include <strings.h>
 #include <stdio.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -288,6 +292,169 @@ static const char *rxj_path(const char *p, char *buf, size_t size)
     return buf;
 }
 
+/* ---- A Windows host: device names (NUL, CON, COM1...) --------------------------
+
+   Windows takes NUL, CON, AUX, PRN, COM1 to COM9, LPT1 to LPT9, CONIN$ and CONOUT$
+   as the last name of a path, in any case, with a colon, periods or spaces at its
+   end, for the device (platform/hosted's deviceName() makes such a name the
+   device's: qualify('dir\nul:') is NUL). java.nio opens the device with any such
+   path (FileChannel.open of NUL, of D:\dir\NUL, writes and reads at its end), but
+   its attributes fail ("The parameter is incorrect"; tests/probe/devices), and
+   Endive's path_open asks for them first (lstat of the last name) and gives EIO.
+   So a device never goes to WASI: open() gives a descriptor of this file's own,
+   above WASI's (RXJ_DEV_BASE), whose reads, writes and close go to the launcher
+   (FileSys.java's dev_*: a FileChannel of the device's bare name); lseek is 0, as
+   Windows gives it for a device; fstat says a character device (SysFile then
+   takes it as transient, as natively). stat and access by name say that it
+   exists and is a file, as native ooRexx does (GetFileAttributes). Not after
+   \\server\share, \\?\ or \\.\, as in deviceName(). Every name goes through
+   here only on a Windows host. */
+
+RXJ_IMPORT(dev_open)
+int rxj_dev_open(const char *name, int read, int write);
+RXJ_IMPORT(dev_read)
+int rxj_dev_read(int handle, void *buf, int len);
+RXJ_IMPORT(dev_write)
+int rxj_dev_write(int handle, const void *buf, int len);
+RXJ_IMPORT(dev_close)
+int rxj_dev_close(int handle);
+
+#define RXJ_DEV_BASE 0x30000000
+#define RXJ_DEV_MAX 64
+
+/* the launcher's handle of each device descriptor (+1: 0 is a free slot), and the
+   access mode it was opened with */
+static int rxj_devs[RXJ_DEV_MAX];
+static int rxj_dev_modes[RXJ_DEV_MAX];
+
+/* the length of name's device, the start of whose last name is in *last; 0 if
+   name is no device */
+static size_t rxj_device(const char *name, const char **last)
+{
+    if (name == NULL || !orx_wasi_windows() || (rxj_slash(name[0]) && rxj_slash(name[1])))
+    {
+        return 0;
+    }
+    const char *l = name;
+    for (const char *c = name; *c != '\0'; c++)
+    {
+        if (rxj_slash(*c))
+        {
+            l = c + 1;
+        }
+    }
+    size_t length = strlen(l);
+    if (length > 0 && l[length - 1] == ':')
+    {
+        length--;
+    }
+    while (length > 0 && (l[length - 1] == '.' || l[length - 1] == ' '))
+    {
+        length--;
+    }
+    static const char *devices[] = { "NUL", "CON", "AUX", "PRN", "CONIN$", "CONOUT$", NULL };
+    int device = 0;
+    for (const char **d = devices; *d != NULL && !device; d++)
+    {
+        device = length == strlen(*d) && strncasecmp(l, *d, length) == 0;
+    }
+    if (!device && length == 4 && (strncasecmp(l, "COM", 3) == 0 || strncasecmp(l, "LPT", 3) == 0))
+    {
+        device = l[3] >= '1' && l[3] <= '9';
+    }
+    *last = l;
+    return device ? length : 0;
+}
+
+/* the slot of a device descriptor, or -1 */
+static int rxj_dev_slot(int fd)
+{
+    int slot = fd - RXJ_DEV_BASE;
+    return slot >= 0 && slot < RXJ_DEV_MAX && rxj_devs[slot] != 0 ? slot : -1;
+}
+
+int __real_open(const char *path, int flags, ...);
+int __wrap_open(const char *path, int flags, ...)
+{
+    mode_t mode = 0;
+    if ((flags & O_CREAT) != 0)
+    {
+        va_list ap;
+        va_start(ap, flags);
+        mode = va_arg(ap, mode_t);
+        va_end(ap);
+    }
+    const char *last;
+    size_t length = rxj_device(path, &last);
+    if (length == 0)
+    {
+        return __real_open(path, flags, mode);
+    }
+    char name[8];
+    memcpy(name, last, length);
+    name[length] = '\0';
+    int access = flags & O_ACCMODE;
+    int handle = rxj_dev_open(name, access != O_WRONLY, access != O_RDONLY);
+    if (handle < 0)
+    {
+        return rxj_result(-handle);
+    }
+    for (int slot = 0; slot < RXJ_DEV_MAX; slot++)
+    {
+        if (__sync_bool_compare_and_swap(&rxj_devs[slot], 0, handle + 1))
+        {
+            rxj_dev_modes[slot] = access;
+            return RXJ_DEV_BASE + slot;
+        }
+    }
+    rxj_dev_close(handle);
+    errno = EMFILE;
+    return -1;
+}
+
+ssize_t __real_read(int fd, void *buf, size_t len);
+ssize_t __wrap_read(int fd, void *buf, size_t len)
+{
+    int slot = rxj_dev_slot(fd);
+    if (slot < 0)
+    {
+        return __real_read(fd, buf, len);
+    }
+    int n = rxj_dev_read(rxj_devs[slot] - 1, buf, len > INT_MAX ? INT_MAX : (int)len);
+    return n < 0 ? rxj_result(-n) : n;
+}
+
+ssize_t __real_write(int fd, const void *buf, size_t len);
+ssize_t __wrap_write(int fd, const void *buf, size_t len)
+{
+    int slot = rxj_dev_slot(fd);
+    if (slot < 0)
+    {
+        return __real_write(fd, buf, len);
+    }
+    int n = rxj_dev_write(rxj_devs[slot] - 1, buf, len > INT_MAX ? INT_MAX : (int)len);
+    return n < 0 ? rxj_result(-n) : n;
+}
+
+off_t __real_lseek(int fd, off_t offset, int whence);
+off_t __wrap_lseek(int fd, off_t offset, int whence)
+{
+    return rxj_dev_slot(fd) < 0 ? __real_lseek(fd, offset, whence) : 0;
+}
+
+int __real_close(int fd);
+int __wrap_close(int fd)
+{
+    int slot = rxj_dev_slot(fd);
+    if (slot < 0)
+    {
+        return __real_close(fd);
+    }
+    int handle = rxj_devs[slot] - 1;
+    rxj_devs[slot] = 0;
+    return rxj_result(rxj_dev_close(handle));
+}
+
 /* out[], as FileSys.fileStat writes it */
 enum { F_TYPE, F_MODE, F_UID, F_GID, F_SIZE, F_ATIME, F_MTIME, F_CTIME, F_INO, F_DEV, F_NLINK, F_RDEV, F_COUNT };
 
@@ -315,6 +482,15 @@ static int rxj_names_directory(const char *path)
 static int rxj_stat(const char *p, struct stat *st, int follow)
 {
     char buf[PATH_MAX];
+    const char *last;
+    if (rxj_device(p, &last) != 0)     /* a device: a file that exists, as natively */
+    {
+        memset(st, 0, sizeof(*st));
+        st->st_mode = S_IFREG | 0666;
+        st->st_nlink = 1;
+        st->st_blksize = 4096;
+        return 0;
+    }
     const char *path = rxj_path(p, buf, sizeof(buf));
     if (path == NULL)
     {
@@ -365,6 +541,15 @@ int orx_wasi_lstat(const char *restrict p, struct stat *restrict st)
    to decide whether a stream is readable and writable) */
 int orx_wasi_fstat(int fd, struct stat *st)
 {
+    int slot = rxj_dev_slot(fd);
+    if (slot >= 0)                     /* a device: a character device */
+    {
+        memset(st, 0, sizeof(*st));
+        st->st_mode = S_IFCHR | (rxj_dev_modes[slot] == O_RDONLY ? 0444 : rxj_dev_modes[slot] == O_WRONLY ? 0222 : 0666);
+        st->st_nlink = 1;
+        st->st_blksize = 4096;
+        return 0;
+    }
     int rc = fstat(fd, st);
     if (rc != 0 || (st->st_mode & 07777) != 0)
     {
@@ -392,6 +577,11 @@ int orx_wasi_fstat(int fd, struct stat *st)
 int orx_wasi_access(const char *p, int mode)
 {
     char buf[PATH_MAX];
+    const char *last;
+    if (rxj_device(p, &last) != 0)     /* a device: readable and writable */
+    {
+        return (mode & X_OK) != 0 ? (errno = EACCES, -1) : 0;
+    }
     const char *path = rxj_path(p, buf, sizeof(buf));
     if (path == NULL)
     {

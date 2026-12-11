@@ -71,8 +71,9 @@ BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "
 # stack (Run.STACK, 256 MB, ~2.5-3 KB a level), and error 11 must come before it runs out;
 # with 8 MB, ~104,000 levels, it did not always (FORWARD.testGroup, 18/11/2026)
 LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-mman -Wl,--max-memory=2147483648 -Wl,-z,stack-size=2097152"
-# --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names)
-LF="-Wl,--wrap=__wasilibc_find_relpath_alloc $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
+# --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names);
+# open, read, write, lseek, close too: a Windows device (NUL, CON...) never goes to WASI
+LF="-Wl,--wrap=__wasilibc_find_relpath_alloc -Wl,--wrap=open,--wrap=read,--wrap=write,--wrap=lseek,--wrap=close $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
 # trunk's options for a WebAssembly build: JAVA's platform directory (scripts/platform-java.sh),
 # its API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
 # calls go to the host: compat/orx_wasi_net.h, orx_wasi_fs.c)
