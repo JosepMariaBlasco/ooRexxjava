@@ -110,8 +110,8 @@
 [NUL] -> [] [] [NUL] []
 [nul] -> [] [] [nul] []
 [Nul] -> [] [] [Nul] []
-[NUL:] -> [] [] [NUL:] []
-[nul:] -> [] [] [nul:] []
+[NUL:] -> [NUL:] [] [] []
+[nul:] -> [nul:] [] [] []
 [NUL.] -> [] [] [NUL.] []
 [NUL ] -> [] [] [NUL ] []
 [NUL .] -> [] [] [NUL .] []
@@ -140,7 +140,7 @@
 [NULx] -> [] [] [NULx] []
 [\\.\NUL] -> [] [\\.\] [NUL] []
 [\\.\COM1] -> [] [\\.\] [COM1] []
-[\\?\D:\dir\NUL] -> [] [\\?\D:\dir\] [NUL] []
+[\\?\D:\dir\NUL] -> [\\?\D:] [\dir\] [NUL] []
 ## written (charout, then stream close)
 [NUL] charout 1 state ERROR close 
 [nul] charout 1 state ERROR close 

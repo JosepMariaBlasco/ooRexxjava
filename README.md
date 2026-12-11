@@ -190,7 +190,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13954 from SourceForge, which has the
+access (wasi-sdk 34, ooRexx trunk r13957 from SourceForge, which has the
 generic WebAssembly layer, `platform/hosted`, since r13881, and the host's end of
 line since r13889,
 BSF4ooRexx's SVN `branches/850` at the revision `BSF_REV` from SourceForge,
@@ -738,19 +738,23 @@ Windows host does not have (Error 48.2). The names probe on Windows differs from
 native in **48 of 586** lines, from 64 (`windows-java-r13933.out`, run 48562283463):
 `\\server\share`, `\\.\NUL`, `C:` and `//abs//x` are native's now.
 
-On trunk r13954 (11/12/2026; test/trunk r13955), with oorexxwasm's r13942 (a period or a
+On trunk r13957 (11/12/2026; test/trunk r13958), with oorexxwasm's r13942 (a period or a
 space at the end of a name), r13948 (device names), r13952 (`~` is a name on a Windows
-host, as natively) and #2220 (r13954): Linux **430 of 446**, 25,979 tests, 0 failures
-(`suite-jvm-r13954-server.csv`); the 16 are ooSockets' (test/trunk added `Handles` and
-`Urgent`). Windows **416 of 446** (run 48758265695, `suite-jvm-r13954-windows-java25.csv`):
-the same groups as on r13933 and the two new ooSockets'; `STREAM` loses its error
+host, as natively) and r13956 (FILESPEC's drive up to the first colon, as natively; #2220,
+r13954, natively): Linux **430 of 446**, 25,979 tests, 0 failures
+(`suite-jvm-r13957-server.csv`; the same on r13954, `suite-jvm-r13954-server.csv`); the 16 are ooSockets' (test/trunk added `Handles` and
+`Urgent`). Windows **416 of 446** (run 48760470502, and run 48763490933 for `GUARD`,
+`LOOP` and `SPECIAL`, which timed out or failed on time there and pass;
+`suite-jvm-r13957-windows-java25.csv`; the same on r13954, run 48758265695): the groups of
+r13933 and ooSockets' two new ones; `STREAM` loses its error
 (`TEST_SEEK_CLOSEDFILE_2787994`); new failures are tests that choose by the platform's
 name and take a Windows host down their Unix branch: `TEST_QUALIFY_ARG_WINDOWS_DRIVE`
 and `TEST_COMMAND_CD` (they expect `~` = `HOME`), and test/trunk r13947's
 `TEST_COMMAND_EXPORT_LONG_NAMES`, `_LONG_VALUE` and `TEST_COMMAND_UNSET` (#2218's, `export`
-and `unset` for a Unix shell). The names probe on Windows differs from native in **14
-of 586** lines, from 48 (`windows-java-r13954.out`, run 48758270096); what is left, and
-oorexxwasm's four Windows probes under rexxj, in
+and `unset` for a Unix shell). The names probe on Windows differs from native in **13
+of 586** lines, from 48, all of them the host's (`windows-java-r13957.out`, run
+48760480037); what is left, and oorexxwasm's four Windows probes under rexxj (FILESPEC,
+`~` and trailing periods as native; device names do not exist for our host), in
 [`results/names/README.md`](results/names/README.md).
 
 Why, and the measurements, in
@@ -764,7 +768,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13954 or later, our base and minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13957 or later, our base and minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |

@@ -113,8 +113,8 @@
 [\t\a.] -> [] [\t\] [a.] []
 [\\server\share\a.] -> [] [\\server\share\] [a.] []
 [\\server\share\d.\a ] -> [] [\\server\share\d.\] [a ] []
-[\\?\D:\t\a.] -> [] [\\?\D:\t\] [a.] []
-[\\?\D:\t\a ] -> [] [\\?\D:\t\] [a ] []
+[\\?\D:\t\a.] -> [\\?\D:] [\t\] [a.] []
+[\\?\D:\t\a ] -> [\\?\D:] [\t\] [a ] []
 ## created (SysMkDir [d5.] rc 0)
 [f1.] stream state READY: query exists [<cwd>\trailing-names-scratch\f1]
 [f2 ] stream state READY: query exists [<cwd>\trailing-names-scratch\f2]

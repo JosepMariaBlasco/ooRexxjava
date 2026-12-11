@@ -80,36 +80,36 @@ native in **48 of 586** lines, from 64: `~`, names that end in a dot or a space,
 `\\?\C:\x`'s `filespec`, the device names (`NUL`, `CON`, `COM1`), and a few lines of
 files, `SysFileTree`, search, `directory()` and moving/deleting.
 
-## On r13954 (11/12/2026)
+## On r13954 and r13957 (11/12/2026)
 
-r13942 (a period or a space at the end of a name), r13948 (device names) and r13952
-(`~` is a name, as natively) are oorexxwasm's, shared code. Native ooRexx r13954 on
-Windows (windows-native.yml run 48758314847, `program`) prints what r13856 printed,
-line for line, so `windows-native-r13856.out` is still the reference.
+r13942 (a period or a space at the end of a name), r13948 (device names), r13952 (`~`
+is a name, as natively) and r13956 (FILESPEC's drive up to the first colon) are
+oorexxwasm's, shared code. Native ooRexx on Windows prints what r13856 printed, line
+for line, on r13954 and on r13957 (windows-native.yml runs 48758314847 and
+48760519527, `program`), so `windows-native-r13856.out` is still the reference.
 `windows-java-r13954.out` (windows-probe.yml run 48758270096) differs from it in **14
-of 586** lines, from 48:
+of 586** lines, from 48; `windows-java-r13957.out` (run 48760480037) in **13**, all of
+them the host's:
 
-| What | Lines | Whose |
-|---|---:|---|
-| `filespec` of `\\?\C:\x` (the drive) | 1 | the shared code: oorexxwasm's FILESPEC change, not in trunk |
-| the case of an existing name (`stream`, `SysSearchPath`, `searchPath` give it as asked, native as on disk) | 4 | ours (the host) |
-| `.File~isHidden` of a file natively not hidden | 1 | ours (the host) |
-| `SysFileTree('*.*', 'DO'/'BO')` misses the directory `dir` | 2 | ours (the host) |
-| return codes of `SysMkDir`, `SysFileCopy`, `SysFileDelete`, `SysRmDir` (WASI's errno, native Windows' error codes) | 6 | ours (the host) |
+| What | Lines |
+|---|---:|
+| the case of an existing name (`stream`, `SysSearchPath`, `searchPath` give it as asked, native as on disk) | 4 |
+| `.File~isHidden` of a file natively not hidden | 1 |
+| `SysFileTree('*.*', 'DO'/'BO')` misses the directory `dir` | 2 |
+| return codes of `SysMkDir`, `SysFileCopy`, `SysFileDelete`, `SysRmDir` (WASI's errno, native Windows' error codes) | 6 |
 
-oorexxwasm's four Windows probes (`tests/probe/hosts/`, verbatim), run the same way
-(`<name>-windows-java-r13954.out`, runs 48758279089, 48758287856, 48758297492,
-48758306122; `<name>-windows-native-r13954.out`, run 48758314847):
+(r13954's fourteenth line was `filespec` of `\\?\C:\x`, native's since r13956.)
 
-- `tilde.rex`: as native, line for line (but for the runner's `HOME`, set in native's
-  Git Bash, not in rexxj's PowerShell).
-- `trailing-names.rex`: as native but for FILESPEC of two `\\?\` names (the shared
-  code, as above) and one line with the current directory's name (the probes run
-  from different directories).
-- `device-names.rex`: `qualify()` as native; ours: `.File`, `stream(…, 'C', 'QUERY
-  EXISTS')` and `SysFileExists` say that a device (`NUL`, `CON`, `COM1`...) does not
-  exist (native: it exists and is a file), and writing to `NUL` fails (`charout` 1,
-  state ERROR; native: READY). The host hands the name to Java as written.
-- `filespec.rex`: the drive of `1:\x`, `::`, `:x`, `\\?\C:\x`, `\\.\C:\x`, `NUL:`,
-  `CON:`... is native's up to the first colon, ours only `X:` at the start: the
-  shared code (oorexxwasm's proposal).
+oorexxwasm's four Windows probes (`tests/probe/hosts/`, verbatim) on r13957, under
+rexxj (`<name>-windows-java-r13957.out`, runs 48760489416, 48760497903, 48760507152,
+48760515929) and natively (`<name>-windows-native-r13957.out`, run 48760519527):
+
+- `filespec.rex`, `tilde.rex`: as native, line for line (`tilde.rex` but for the
+  runner's `HOME`, set in native's Git Bash, not in rexxj's PowerShell).
+- `trailing-names.rex`: as native but for one line with the current directory's name
+  (the probes run from different directories).
+- `device-names.rex`: `qualify()` and FILESPEC as native; ours: `.File`,
+  `stream(…, 'C', 'QUERY EXISTS')` and `SysFileExists` say that a device (`NUL`, `CON`,
+  `COM1`...) does not exist (native: it exists and is a file), and writing to `NUL`
+  fails (`charout` 1, state ERROR; native: READY). The host hands the name to Java as
+  written.
