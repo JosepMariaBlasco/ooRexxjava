@@ -1,0 +1,99 @@
+# D:\w\program\tests\probe\hosts\tilde.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+# USERPROFILE set: 1 HOME set: 1 HOME = USERPROFILE: 1
+## qualify, before a directory named ~ exists
+[~] -> [<cwd>\~]
+[~\x] -> [<cwd>\~\x]
+[~/x] -> [<cwd>\~\x]
+[~x] -> [<cwd>\~x]
+[~user] -> [<cwd>\~user]
+[~user\x] -> [<cwd>\~user\x]
+[a\~] -> [<cwd>\a\~]
+[~.] -> [<cwd>\~]
+[~\] -> [<cwd>\~\]
+## .File (absolutePath, exists, isDirectory), before a directory named ~ exists
+[~] -> [<cwd>\~] 0 0
+[~\x] -> [<cwd>\~\x] 0 0
+[~/x] -> [<cwd>\~\x] 0 0
+[~x] -> [<cwd>\~x] 0 0
+[~user] -> [<cwd>\~user] 0 0
+[~user\x] -> [<cwd>\~user\x] 0 0
+[a\~] -> [<cwd>\a\~] 0 0
+[~.] -> [<cwd>\~] 0 0
+[~\] -> [<cwd>\~] 0 0
+## stream query exists, SysFileExists, SysIsFileDirectory, before a directory named ~ exists
+[~] -> [] 0 0
+[~\x] -> [] 0 0
+[~/x] -> [] 0 0
+[~x] -> [] 0 0
+[~user] -> [] 0 0
+[~user\x] -> [] 0 0
+[a\~] -> [] 0 0
+[~.] -> [] 0 0
+[~\] -> [] 0 0
+## filespec (D P N), before a directory named ~ exists
+[~] -> [] [] [~]
+[~\x] -> [] [~\] [x]
+[~/x] -> [] [~/] [x]
+[~x] -> [] [] [~x]
+[~user] -> [] [] [~user]
+[~user\x] -> [] [~user\] [x]
+[a\~] -> [] [a\] [~]
+[~.] -> [] [] [~.]
+[~\] -> [] [~\] []
+## directory and cd, in <scratch>, no ~ there
+directory('~') -> [] now [<scratch>]
+directory('~\') -> [] now [<scratch>]
+[cd ~] rc 2 now [<scratch>]
+[cd ~\] rc 2 now [<scratch>]
+[cd ~/] rc 2 now [<scratch>]
+SysMkDir ~ 0
+## qualify, in <scratch>, with a directory ~
+[~] -> [<scratch>\~]
+[~\x] -> [<scratch>\~\x]
+[~/x] -> [<scratch>\~\x]
+[~x] -> [<scratch>\~x]
+[~user] -> [<scratch>\~user]
+[~user\x] -> [<scratch>\~user\x]
+[a\~] -> [<scratch>\a\~]
+[~.] -> [<scratch>\~]
+[~\] -> [<scratch>\~\]
+## .File (absolutePath, exists, isDirectory), in <scratch>, with a directory ~
+[~] -> [<scratch>\~] 1 1
+[~\x] -> [<scratch>\~\x] 0 0
+[~/x] -> [<scratch>\~\x] 0 0
+[~x] -> [<scratch>\~x] 0 0
+[~user] -> [<scratch>\~user] 0 0
+[~user\x] -> [<scratch>\~user\x] 0 0
+[a\~] -> [<scratch>\a\~] 0 0
+[~.] -> [<scratch>\~] 1 1
+[~\] -> [<scratch>\~] 1 1
+## stream query exists, SysFileExists, SysIsFileDirectory, in <scratch>, with a directory ~
+[~] -> [] 1 1
+[~\x] -> [] 0 0
+[~/x] -> [] 0 0
+[~x] -> [] 0 0
+[~user] -> [] 0 0
+[~user\x] -> [] 0 0
+[a\~] -> [] 0 0
+[~.] -> [] 1 1
+[~\] -> [] 1 1
+## filespec (D P N), in <scratch>, with a directory ~
+[~] -> [] [] [~]
+[~\x] -> [] [~\] [x]
+[~/x] -> [] [~/] [x]
+[~x] -> [] [] [~x]
+[~user] -> [] [] [~user]
+[~user\x] -> [] [~user\] [x]
+[a\~] -> [] [a\] [~]
+[~.] -> [] [] [~.]
+[~\] -> [] [~\] []
+## directory and cd, in <scratch>, with a directory ~
+directory('~') -> [<scratch>\~] now [<scratch>\~]
+directory('~\') -> [<scratch>\~] now [<scratch>\~]
+[cd ~] rc 0 now [<scratch>\~]
+[cd ~\] rc 0 now [<scratch>\~]
+[cd ~/] rc 0 now [<scratch>\~]
+SysRmDir ~ 0
+SysRmDir scratch 0

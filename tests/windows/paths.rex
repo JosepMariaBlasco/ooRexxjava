@@ -1,7 +1,8 @@
-/* Windows' names in the interpreter (README.md, "Windows"): "~" is USERPROFILE, the
+/* Windows' names in the interpreter (README.md, "Windows"): "~" is a name like any
+   other, as natively (since r13952: qualify('~') is <cwd>\~), USERPROFILE a drive's, the
    temporary directory, a path in a command line, the interpreter itself as a command */
 home = value('USERPROFILE', , 'ENVIRONMENT')
-say (home \== '') (qualify('~') == home) (substr(home, 2, 2) == ':\')
+say (home \== '') (qualify('~') == directory()'\~') (substr(home, 2, 2) == ':\')
 tmp = .File~temporaryPath
 f = SysTempFileName(tmp'\rexxj-????.tmp')
 do

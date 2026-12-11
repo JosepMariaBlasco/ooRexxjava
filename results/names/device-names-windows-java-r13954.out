@@ -1,0 +1,162 @@
+# D:\a\ooRexxjava\ooRexxjava\tests\probe\hosts\device-names.rex
+# version REXX-ooRexx_5.3.0(MT)_32-bit 6.07 11 Dec 2026
+# platform JAVA
+## qualify
+[NUL] -> [NUL]
+[nul] -> [nul]
+[Nul] -> [Nul]
+[NUL:] -> [NUL]
+[nul:] -> [nul]
+[NUL.] -> [NUL]
+[NUL ] -> [NUL]
+[NUL .] -> [NUL]
+[nul.txt] -> [<cwd>\nul.txt]
+[nul.tar.gz] -> [<cwd>\nul.tar.gz]
+[NUL\x] -> [<cwd>\NUL\x]
+[dir\NUL] -> [NUL]
+[dir\nul.txt] -> [<cwd>\dir\nul.txt]
+[D:\dir\NUL] -> [NUL]
+[\\server\share\NUL] -> [\\server\share\NUL]
+[CON] -> [CON]
+[AUX] -> [AUX]
+[PRN] -> [PRN]
+[COM1] -> [COM1]
+[COM9] -> [COM9]
+[COM0] -> [<cwd>\COM0]
+[COM10] -> [<cwd>\COM10]
+[LPT1] -> [LPT1]
+[LPT9] -> [LPT9]
+[LPT0] -> [<cwd>\LPT0]
+[CONIN$] -> [CONIN$]
+[CONOUT$] -> [CONOUT$]
+[CLOCK$] -> [<cwd>\CLOCK$]
+[NULL] -> [<cwd>\NULL]
+[xNUL] -> [<cwd>\xNUL]
+[NULx] -> [<cwd>\NULx]
+[\\.\NUL] -> [\\.\NUL]
+[\\.\COM1] -> [\\.\COM1]
+[\\?\D:\dir\NUL] -> [\\?\D:\dir\NUL]
+## .File (absolutePath, name, exists, isFile, isDirectory)
+[NUL] -> [NUL] [NUL] 0 0 0
+[nul] -> [nul] [nul] 0 0 0
+[Nul] -> [Nul] [Nul] 0 0 0
+[NUL:] -> [NUL] [NUL] 0 0 0
+[nul:] -> [nul] [nul] 0 0 0
+[NUL.] -> [NUL] [NUL] 0 0 0
+[NUL ] -> [NUL] [NUL] 0 0 0
+[NUL .] -> [NUL] [NUL] 0 0 0
+[nul.txt] -> [<cwd>\nul.txt] [nul.txt] 0 0 0
+[nul.tar.gz] -> [<cwd>\nul.tar.gz] [nul.tar.gz] 0 0 0
+[NUL\x] -> [<cwd>\NUL\x] [x] 0 0 0
+[dir\NUL] -> [NUL] [NUL] 0 0 0
+[dir\nul.txt] -> [<cwd>\dir\nul.txt] [nul.txt] 0 0 0
+[D:\dir\NUL] -> [NUL] [NUL] 0 0 0
+[\\server\share\NUL] -> [\\server\share\NUL] [NUL] 0 0 0
+[CON] -> [CON] [CON] 0 0 0
+[AUX] -> [AUX] [AUX] 0 0 0
+[PRN] -> [PRN] [PRN] 0 0 0
+[COM1] -> [COM1] [COM1] 0 0 0
+[COM9] -> [COM9] [COM9] 0 0 0
+[COM0] -> [<cwd>\COM0] [COM0] 0 0 0
+[COM10] -> [<cwd>\COM10] [COM10] 0 0 0
+[LPT1] -> [LPT1] [LPT1] 0 0 0
+[LPT9] -> [LPT9] [LPT9] 0 0 0
+[LPT0] -> [<cwd>\LPT0] [LPT0] 0 0 0
+[CONIN$] -> [CONIN$] [CONIN$] 0 0 0
+[CONOUT$] -> [CONOUT$] [CONOUT$] 0 0 0
+[CLOCK$] -> [<cwd>\CLOCK$] [CLOCK$] 0 0 0
+[NULL] -> [<cwd>\NULL] [NULL] 0 0 0
+[xNUL] -> [<cwd>\xNUL] [xNUL] 0 0 0
+[NULx] -> [<cwd>\NULx] [NULx] 0 0 0
+[\\.\NUL] -> [\\.\NUL] [NUL] 0 0 0
+[\\.\COM1] -> [\\.\COM1] [COM1] 0 0 0
+[\\?\D:\dir\NUL] -> [\\?\D:\dir\NUL] [NUL] 0 0 0
+## stream query exists
+[NUL] -> []
+[nul] -> []
+[Nul] -> []
+[NUL:] -> []
+[nul:] -> []
+[NUL.] -> []
+[NUL ] -> []
+[NUL .] -> []
+[nul.txt] -> []
+[nul.tar.gz] -> []
+[NUL\x] -> []
+[dir\NUL] -> []
+[dir\nul.txt] -> []
+[D:\dir\NUL] -> []
+[\\server\share\NUL] -> []
+[CON] -> []
+[AUX] -> []
+[PRN] -> []
+[COM1] -> []
+[COM9] -> []
+[COM0] -> []
+[COM10] -> []
+[LPT1] -> []
+[LPT9] -> []
+[LPT0] -> []
+[CONIN$] -> []
+[CONOUT$] -> []
+[CLOCK$] -> []
+[NULL] -> []
+[xNUL] -> []
+[NULx] -> []
+[\\.\NUL] -> []
+[\\.\COM1] -> []
+[\\?\D:\dir\NUL] -> []
+## filespec (D P N E)
+[NUL] -> [] [] [NUL] []
+[nul] -> [] [] [nul] []
+[Nul] -> [] [] [Nul] []
+[NUL:] -> [] [] [NUL:] []
+[nul:] -> [] [] [nul:] []
+[NUL.] -> [] [] [NUL.] []
+[NUL ] -> [] [] [NUL ] []
+[NUL .] -> [] [] [NUL .] []
+[nul.txt] -> [] [] [nul.txt] [txt]
+[nul.tar.gz] -> [] [] [nul.tar.gz] [gz]
+[NUL\x] -> [] [NUL\] [x] []
+[dir\NUL] -> [] [dir\] [NUL] []
+[dir\nul.txt] -> [] [dir\] [nul.txt] [txt]
+[D:\dir\NUL] -> [D:] [\dir\] [NUL] []
+[\\server\share\NUL] -> [] [\\server\share\] [NUL] []
+[CON] -> [] [] [CON] []
+[AUX] -> [] [] [AUX] []
+[PRN] -> [] [] [PRN] []
+[COM1] -> [] [] [COM1] []
+[COM9] -> [] [] [COM9] []
+[COM0] -> [] [] [COM0] []
+[COM10] -> [] [] [COM10] []
+[LPT1] -> [] [] [LPT1] []
+[LPT9] -> [] [] [LPT9] []
+[LPT0] -> [] [] [LPT0] []
+[CONIN$] -> [] [] [CONIN$] []
+[CONOUT$] -> [] [] [CONOUT$] []
+[CLOCK$] -> [] [] [CLOCK$] []
+[NULL] -> [] [] [NULL] []
+[xNUL] -> [] [] [xNUL] []
+[NULx] -> [] [] [NULx] []
+[\\.\NUL] -> [] [\\.\] [NUL] []
+[\\.\COM1] -> [] [\\.\] [COM1] []
+[\\?\D:\dir\NUL] -> [] [\\?\D:\dir\] [NUL] []
+## written (charout, then stream close)
+[NUL] charout 1 state ERROR close 
+[nul] charout 1 state ERROR close 
+[NUL:] charout 1 state ERROR close 
+[NUL.] charout 1 state ERROR close 
+[NUL ] charout 1 state ERROR close 
+[nul.txt] charout 0 state READY close READY:
+[sub\NUL] charout 1 state ERROR close 
+[sub\nul.txt] charout 0 state READY close READY:
+## lineout to NUL
+[NUL] lineout 1 close 
+## listed (a file named NUL here was made by a write meant for the device)
+files: [nul.txt] [sub\nul.txt] [sub]
+## deleted
+[nul.txt] SysFileDelete 0
+[sub\nul.txt] SysFileDelete 0
+SysRmDir sub 0
+files: 
+SysRmDir scratch 0

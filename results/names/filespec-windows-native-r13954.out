@@ -1,0 +1,141 @@
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+# executable D:\w\build\bin\rexx.exe
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[C:\dir\file.ext] D[C:] P[\dir\] N[file.ext] L[C:\dir\] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[C:file.ext] D[C:] P[] N[file.ext] L[C:] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[C:] D[C:] P[] N[] L[C:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[c:\] D[c:] P[\] N[] L[c:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[x:] D[x:] P[] N[] L[x:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[1:\x] D[1:] P[\] N[x] L[1:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[::] D[:] P[] N[:] L[:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[:x] D[:] P[] N[x] L[:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\?\C:\x] D[\\?\C:] P[\] N[x] L[\\?\C:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\?\C:\dir\file.ext] D[\\?\C:] P[\dir\] N[file.ext] L[\\?\C:\dir\] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\?\C:] D[\\?\C:] P[] N[] L[\\?\C:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\?\UNC\server\share\x] D[] P[\\?\UNC\server\share\] N[x] L[\\?\UNC\server\share\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\.\NUL] D[] P[\\.\] N[NUL] L[\\.\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\.\C:\x] D[\\.\C:] P[\] N[x] L[\\.\C:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\server\share\dir\file.ext] D[] P[\\server\share\dir\] N[file.ext] L[\\server\share\dir\] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\\server\share] D[] P[\\server\] N[share] L[\\server\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[NUL:] D[NUL:] P[] N[] L[NUL:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[NUL] D[] P[] N[NUL] L[] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[CON:] D[CON:] P[] N[] L[CON:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[COM1:] D[COM1:] P[] N[] L[COM1:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[nul:\x] D[nul:] P[\] N[x] L[nul:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[LPT1:x.y] D[LPT1:] P[] N[x.y] L[LPT1:] E[y]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[dir\file.ext] D[] P[dir\] N[file.ext] L[dir\] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[dir/file.ext] D[] P[dir/] N[file.ext] L[dir/] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[/dir/file.ext] D[] P[/dir/] N[file.ext] L[/dir/] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[file.ext] D[] P[] N[file.ext] L[] E[ext]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[file] D[] P[] N[file] L[] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[.x] D[] P[] N[.x] L[] E[x]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[a:b:c] D[a:] P[] N[b:c] L[a:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[C:\a:b] D[C:] P[\] N[a:b] L[C:\] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[ab:\x\y.z] D[ab:] P[\x\] N[y.z] L[ab:\x\] E[z]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[a\b:c] D[a\b:] P[] N[c] L[a\b:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[a/b:c] D[a/b:] P[] N[c] L[a/b:] E[]
+# D:\w\program\tests\probe\hosts\filespec.rex
+# version REXX-ooRexx_5.3.0(MT)_64-bit 6.07 11 Dec 2026
+# platform WindowsNT
+[\x\y:z.e] D[\x\y:] P[] N[z.e] L[\x\y:] E[e]
+# end
