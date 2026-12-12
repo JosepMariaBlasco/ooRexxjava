@@ -844,12 +844,12 @@ int orx_wasi_symlink(const char *target, const char *link)
    tests/probe/sharing) and the file becomes a descriptor of this file's own, as a
    device does, whose read, write, lseek, fstat and close go to the launcher.
 
-   Only on a Windows host, and only when something is denied: RX_SH_DENYNO
-   (SHARED) and any other host take libc's open() (-2), and so do devices
-   (__wrap_open above). A file opened by WASI is still a handle of the host's that
-   Windows checks against the others' sharing modes, so a SHARED stream and one
-   that denies still meet as they do natively. SysFile seeks to the end itself for
-   O_APPEND, which the launcher therefore does not ask for. */
+   Only on a Windows host: any other host takes libc's open() (-2), and so do
+   devices (__wrap_open above). RX_SH_DENYNO (SHARED) comes here too, denying
+   nothing: through WASI, Windows refused the open just the same, but Endive gave
+   the violation as EIO (ERROR:5, where native ooRexx says ERROR:13;
+   results/sharing). SysFile seeks to the end itself for O_APPEND, which the
+   launcher therefore does not ask for. */
 
 /* SysFile.hpp's RX_SH_* under ORX_WASM: Windows' _SH_* */
 #define RXJ_SH_DENYRW 0x10
@@ -865,7 +865,7 @@ int orxWasmOpen(const char *name, int flags, int mode, int share)
 {
     (void)mode;                        /* as WASI's open: no attributes on Windows */
     const char *last;
-    if (!orx_wasi_windows() || share == RXJ_SH_DENYNO || rxj_device(name, &last) != 0)
+    if (!orx_wasi_windows() || rxj_device(name, &last) != 0)
     {
         return -2;
     }
