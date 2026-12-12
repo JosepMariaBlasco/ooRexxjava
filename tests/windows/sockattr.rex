@@ -3,13 +3,14 @@
    and of a directory, as SysFileTree, attrib and dir show them; and SysMkDir and
    SysFileTree with a \\?\ name (TEST_LONG_PATHS_WINDOWSONLY). A measurement, not a
    test: run natively and with rexxj, and compare */
-parse source . . me
-here = filespec('L', me)
 say 'platform:' .RexxInfo~platform
 d = .File~new(.File~temporaryPath)~absolutePath'\orx-sockattr-'random(1, 99999)
 call SysMkDir d
-'java "'here'SockFile.java" "'d'\sock"'
-say 'java rc' rc
+/* the socket file, made by PowerShell 7 (.NET's UnixDomainSocketEndPoint): bind and close */
+'pwsh -NoProfile -Command "$s = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,',
+  '[Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified);',
+  '$s.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new(''' || d || '\sock''')); $s.Close()"'
+say 'pwsh rc' rc
 call lineout d'\file.txt', 'x'; call lineout d'\file.txt'
 call SysMkDir d'\dir'
 do n over .array~of('sock', 'file.txt', 'dir')

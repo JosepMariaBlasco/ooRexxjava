@@ -167,6 +167,25 @@ const char *orx_wasi_name(const char *name, char *buf, size_t size)
     }
     const char *rest = name;
     char *out = buf;
+    /* Win32's namespace prefixes: \\?\C:\dir and \\.\C:\dir are C:\dir, \\?\UNC\server\share
+       is \\server\share (java.nio takes long names without them: SysFileTree's
+       TEST_LONG_PATHS_WINDOWSONLY, tests/windows/sockattr.rex); \\.\NUL and the like stay
+       as they are */
+    if (rxj_slash(name[0]) && rxj_slash(name[1]) && (name[2] == '?' || name[2] == '.') && rxj_slash(name[3]))
+    {
+        const char *n = name + 4;
+        if (rxj_letter(n[0]) && n[1] == ':' && (rxj_slash(n[2]) || n[2] == '\0'))
+        {
+            name = rest = n;
+        }
+        else if (name[2] == '?' && strncasecmp(n, "UNC", 3) == 0 && rxj_slash(n[3]))
+        {
+            *out++ = '/';
+            *out++ = '/';
+            rest = n + 4;
+            name = "";                        /* skips the drive's cases below */
+        }
+    }
     if (rxj_letter(name[0]) && name[1] == ':')
     {
         char drive = name[0] >= 'A' && name[0] <= 'Z' ? name[0] + ('a' - 'A') : name[0];
