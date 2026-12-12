@@ -652,14 +652,6 @@ struct hostent *orx_wasi_gethostbyaddr(const void *a, socklen_t l, int type)
     return host_from_text();
 }
 
-/* inet_ntoa() with a buffer per thread, as glibc's: rxsock's threads convert
-   addresses at once (socketClass.testGroup's test_hostinfo_threads) */
-char *orx_wasi_inet_ntoa(struct in_addr a)
-{
-    static _Thread_local char text[INET_ADDRSTRLEN];
-    return (char *)inet_ntop(AF_INET, &a, text, sizeof(text));
-}
-
 int orx_wasi_gethostname(char *buf, size_t size)
 {
     if (buf == NULL || size == 0)

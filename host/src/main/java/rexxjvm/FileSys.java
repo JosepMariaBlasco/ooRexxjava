@@ -6,9 +6,13 @@ import run.endive.wasm.types.ValType;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.channels.NonReadableChannelException;
+import java.nio.channels.NonWritableChannelException;
+import java.nio.file.OpenOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.nio.charset.StandardCharsets;
@@ -47,7 +51,7 @@ import java.util.concurrent.TimeUnit;
 final class FileSys {
     static final int ENOENT = 1, EACCES = 2, EEXIST = 3, ENOTDIR = 4, EISDIR = 5, ENOTEMPTY = 6,
         EXDEV = 7, ELOOP = 8, EPERM = 9, EROFS = 10, EINVAL = 11, ENAMETOOLONG = 12, EBUSY = 13,
-        ENOTSUP = 14, EIO = 15;
+        ENOTSUP = 14, EIO = 15, EBADF = 16;
 
     /** orx_wasi_fs.c's file types (an index into its table of S_IFxxx) */
     static final int T_REG = 1, T_DIR = 2, T_LNK = 3, T_CHR = 4, T_BLK = 5, T_FIFO = 6, T_SOCK = 7;
@@ -95,7 +99,15 @@ final class FileSys {
             new HostFunction("rexxjvm", "dev_write", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { devWrite(inst.memory(), (int) a[0], (int) a[1], (int) a[2]) }),
             new HostFunction("rexxjvm", "dev_close", List.of(ValType.I32), i32,
-                (inst, a) -> new long[] { devClose((int) a[0]) }));
+                (inst, a) -> new long[] { devClose((int) a[0]) }),
+            // a stream's file with a sharing mode, on a Windows host (orxWasmOpen()):
+            // read, write and close as a device's, above
+            new HostFunction("rexxjvm", "file_open", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { fileOpen(path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
+            new HostFunction("rexxjvm", "file_seek", List.of(ValType.I32, ValType.I64, ValType.I32), List.of(ValType.I64),
+                (inst, a) -> new long[] { fileSeek((int) a[0], a[1], (int) a[2]) }),
+            new HostFunction("rexxjvm", "file_fstat", List.of(ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { fileFstat(inst.memory(), (int) a[0], (int) a[1]) }));
     }
 
     /*
@@ -105,6 +117,8 @@ final class FileSys {
      * device's bare name, and keeps the handle as a descriptor of its own.
      */
     private static final Map<Integer, FileChannel> DEVICES = new ConcurrentHashMap<>();
+    /** the path of each handle in DEVICES that is a file (fileOpen), for fstat */
+    private static final Map<Integer, Path> FILES = new ConcurrentHashMap<>();
     private static final AtomicInteger NEXT_DEVICE = new AtomicInteger();
 
     /** A handle (0 or more) of the device, or minus an error code. */
@@ -134,6 +148,8 @@ final class FileSys {
             if (n <= 0) return 0;
             m.write(buf, Arrays.copyOf(b.array(), n));
             return n;
+        } catch (NonReadableChannelException x) {
+            return -EBADF;
         } catch (IOException x) {
             return -error(x);
         }
@@ -148,12 +164,15 @@ final class FileSys {
             int n = 0;
             while (b.hasRemaining()) n += c.write(b);
             return n;
+        } catch (NonWritableChannelException x) {
+            return -EBADF;
         } catch (IOException x) {
             return -error(x);
         }
     }
 
     static int devClose(int h) {
+        FILES.remove(h);
         FileChannel c = DEVICES.remove(h);
         if (c == null) return EINVAL;
         try {
@@ -162,6 +181,88 @@ final class FileSys {
         } catch (IOException x) {
             return error(x);
         }
+    }
+
+    /*
+     * A stream's file on a Windows host, with the sharing mode native ooRexx gives it
+     * (orxWasmOpen(), orx_wasi_fs.c): java.nio's NOSHARE_READ and NOSHARE_WRITE follow
+     * Win32's sharing rules exactly (tests/probe/sharing).
+     */
+    static final int O_READ = 1, O_WRITE = 2, O_CREAT = 4, O_EXCL = 8, O_TRUNC = 16;
+    static final int NOSHARE_READ = 1, NOSHARE_WRITE = 2;
+
+    /** A handle (0 or more) of the file, or minus an error code. */
+    static int fileOpen(Path p, int flags, int share) {
+        if (p == null) return -ENOENT;
+        Set<OpenOption> options = new HashSet<>();
+        boolean write = (flags & O_WRITE) != 0;
+        if ((flags & O_READ) != 0) options.add(StandardOpenOption.READ);
+        if (write) options.add(StandardOpenOption.WRITE);
+        if ((flags & O_CREAT) != 0)
+            options.add((flags & O_EXCL) != 0 ? StandardOpenOption.CREATE_NEW : StandardOpenOption.CREATE);
+        if ((flags & O_TRUNC) != 0 && write) options.add(StandardOpenOption.TRUNCATE_EXISTING);
+        if (share != 0) Sharing.add(options, (share & NOSHARE_READ) != 0, (share & NOSHARE_WRITE) != 0);
+        try {
+            FileChannel c = FileChannel.open(p, options);
+            int h = NEXT_DEVICE.getAndIncrement() & 0x3fffffff;
+            FILES.put(h, p);
+            DEVICES.put(h, c);
+            return h;
+        } catch (IOException | UnsupportedOperationException x) {
+            int e = error(x);
+            // a sharing (or lock) violation is a FileSystemException of its own, with
+            // the system's message in the system's language: EACCES, as Windows' C
+            // library gives for ERROR_SHARING_VIOLATION
+            if (e == EIO && x instanceof FileSystemException && Files.exists(p)) e = EACCES;
+            return -e;
+        }
+    }
+
+    /** ExtendedOpenOption is the JDK's (jdk.unsupported): without it, no sharing mode. */
+    private static final class Sharing {
+        static void add(Set<OpenOption> options, boolean read, boolean write) {
+            try {
+                if (read) options.add(com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ);
+                if (write) options.add(com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE);
+            } catch (LinkageError x) {
+                // another JVM's library: the file is shared, as WASI opens it
+            }
+        }
+    }
+
+    /** The new position, or minus an error code; whence 0, 1, 2: SEEK_SET, CUR, END. */
+    static long fileSeek(int h, long offset, int whence) {
+        FileChannel c = DEVICES.get(h);
+        if (c == null) return -EBADF;
+        try {
+            long base = whence == 0 ? 0 : whence == 1 ? c.position() : c.size();
+            long position = base + offset;
+            if (position < 0) return -EINVAL;
+            c.position(position);
+            return position;
+        } catch (IOException x) {
+            return -error(x);
+        }
+    }
+
+    /** fstat of a file of fileOpen's: its attributes by name, its size by the channel. */
+    static int fileFstat(Memory m, int h, int out) {
+        FileChannel c = DEVICES.get(h);
+        Path p = FILES.get(h);
+        if (c == null || p == null) return EBADF;
+        long[] f = new long[F_COUNT];
+        if (stat(p, true, f) != 0) {
+            Arrays.fill(f, 0);
+            f[F_TYPE] = T_REG;
+            f[F_NLINK] = 1;
+        }
+        try {
+            f[F_SIZE] = c.size();
+        } catch (IOException x) {
+            return error(x);
+        }
+        for (int i = 0; i < F_COUNT; i++) m.writeLong(out + 8 * i, f[i]);
+        return 0;
     }
 
     /** The path at p, or null if the host cannot have it. */
@@ -181,6 +282,14 @@ final class FileSys {
         Path p = path(m, pathP);
         if (p == null) return ENOENT;
         long[] f = new long[F_COUNT];
+        int rc = stat(p, follow, f);
+        if (rc != 0) return rc;
+        for (int i = 0; i < F_COUNT; i++) m.writeLong(out + 8 * i, f[i]);
+        return 0;
+    }
+
+    /** The file's attributes in f (orx_wasi_fs.c's out[]): 0, or an error code. */
+    static int stat(Path p, boolean follow, long[] f) {
         LinkOption[] lo = follow ? FOLLOW : NOFOLLOW;
         try {
             BasicFileAttributes b = Files.readAttributes(p, BasicFileAttributes.class, lo);
@@ -209,7 +318,6 @@ final class FileSys {
         } catch (IOException | RuntimeException x) {
             return error(x);
         }
-        for (int i = 0; i < F_COUNT; i++) m.writeLong(out + 8 * i, f[i]);
         return 0;
     }
 

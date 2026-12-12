@@ -22,6 +22,8 @@
  *   - utimes/utime: as for stat, no time before 1970.
  *   - open, read, write, lseek, close (wrapped at link time, -Wl,--wrap): a
  *     Windows device's name (NUL, CON...), which WASI cannot open (see below).
+ *   - orxWasmOpen() (SysWasmHost.hpp): on a Windows host, a stream's file with
+ *     the sharing mode Windows gives it natively (see below).
  *
  * Also, an empty path names nothing (ENOENT), as in POSIX; under WASI it was
  * the preopened directory itself.
@@ -86,6 +88,7 @@ static int rxj_errno(int code)
         case 12: return ENAMETOOLONG;
         case 13: return EBUSY;
         case 14: return ENOTSUP;
+        case 16: return EBADF;
         default: return EIO;
     }
 }
@@ -322,14 +325,22 @@ RXJ_IMPORT(dev_write)
 int rxj_dev_write(int handle, const void *buf, int len);
 RXJ_IMPORT(dev_close)
 int rxj_dev_close(int handle);
+RXJ_IMPORT(file_open)
+int rxj_file_open(const char *path, int flags, int share);
+RXJ_IMPORT(file_seek)
+int64_t rxj_file_seek(int handle, int64_t offset, int whence);
+RXJ_IMPORT(file_fstat)
+int rxj_file_fstat(int handle, int64_t *out);
 
 #define RXJ_DEV_BASE 0x30000000
 #define RXJ_DEV_MAX 64
 
-/* the launcher's handle of each device descriptor (+1: 0 is a free slot), and the
-   access mode it was opened with */
+/* the launcher's handle of each descriptor of this file's own (+1: 0 is a free
+   slot), the access mode it was opened with, and whether it is a file
+   (orxWasmOpen()) and not a device */
 static int rxj_devs[RXJ_DEV_MAX];
 static int rxj_dev_modes[RXJ_DEV_MAX];
+static int rxj_dev_files[RXJ_DEV_MAX];
 
 /* the length of name's device, the start of whose last name is in *last; 0 if
    name is no device */
@@ -377,6 +388,24 @@ static int rxj_dev_slot(int fd)
     return slot >= 0 && slot < RXJ_DEV_MAX && rxj_devs[slot] != 0 ? slot : -1;
 }
 
+/* a descriptor of this file's own for the launcher's handle; -1 (EMFILE), with the
+   handle closed, if there is no free slot */
+static int rxj_dev_descriptor(int handle, int access, int file)
+{
+    for (int slot = 0; slot < RXJ_DEV_MAX; slot++)
+    {
+        if (__sync_bool_compare_and_swap(&rxj_devs[slot], 0, handle + 1))
+        {
+            rxj_dev_modes[slot] = access;
+            rxj_dev_files[slot] = file;
+            return RXJ_DEV_BASE + slot;
+        }
+    }
+    rxj_dev_close(handle);
+    errno = EMFILE;
+    return -1;
+}
+
 int __real_open(const char *path, int flags, ...);
 int __wrap_open(const char *path, int flags, ...)
 {
@@ -403,17 +432,7 @@ int __wrap_open(const char *path, int flags, ...)
     {
         return rxj_result(-handle);
     }
-    for (int slot = 0; slot < RXJ_DEV_MAX; slot++)
-    {
-        if (__sync_bool_compare_and_swap(&rxj_devs[slot], 0, handle + 1))
-        {
-            rxj_dev_modes[slot] = access;
-            return RXJ_DEV_BASE + slot;
-        }
-    }
-    rxj_dev_close(handle);
-    errno = EMFILE;
-    return -1;
+    return rxj_dev_descriptor(handle, access, 0);
 }
 
 ssize_t __real_read(int fd, void *buf, size_t len);
@@ -443,7 +462,23 @@ ssize_t __wrap_write(int fd, const void *buf, size_t len)
 off_t __real_lseek(int fd, off_t offset, int whence);
 off_t __wrap_lseek(int fd, off_t offset, int whence)
 {
-    return rxj_dev_slot(fd) < 0 ? __real_lseek(fd, offset, whence) : 0;
+    int slot = rxj_dev_slot(fd);
+    if (slot < 0)
+    {
+        return __real_lseek(fd, offset, whence);
+    }
+    if (!rxj_dev_files[slot])          /* a device: always at 0 */
+    {
+        return 0;
+    }
+    int w = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? 1 : whence == SEEK_END ? 2 : -1;
+    if (w < 0)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    int64_t position = rxj_file_seek(rxj_devs[slot] - 1, (int64_t)offset, w);
+    return position < 0 ? rxj_result((int)-position) : (off_t)position;
 }
 
 int __real_close(int fd);
@@ -483,6 +518,8 @@ static int rxj_names_directory(const char *path)
     return l > 1 && path[l - 1] == '/';
 }
 
+static void rxj_fill_stat(struct stat *st, const int64_t *f);
+
 static int rxj_stat(const char *p, struct stat *st, int follow)
 {
     char buf[PATH_MAX];
@@ -512,6 +549,13 @@ static int rxj_stat(const char *p, struct stat *st, int follow)
         errno = ENOTDIR;
         return -1;
     }
+    rxj_fill_stat(st, f);
+    return 0;
+}
+
+/* st from the launcher's out[] */
+static void rxj_fill_stat(struct stat *st, const int64_t *f)
+{
     static const mode_t types[] = { 0, S_IFREG, S_IFDIR, S_IFLNK, S_IFCHR, S_IFBLK, S_IFIFO, S_IFSOCK };
     memset(st, 0, sizeof(*st));
     st->st_mode = (f[F_TYPE] >= 0 && f[F_TYPE] < 8 ? types[f[F_TYPE]] : 0) | (mode_t)(f[F_MODE] & 07777);
@@ -527,7 +571,6 @@ static int rxj_stat(const char *p, struct stat *st, int follow)
     rxj_timespec(&st->st_atim, f[F_ATIME]);
     rxj_timespec(&st->st_mtim, f[F_MTIME]);
     rxj_timespec(&st->st_ctim, f[F_CTIME]);
-    return 0;
 }
 
 int orx_wasi_stat(const char *restrict p, struct stat *restrict st)
@@ -546,6 +589,19 @@ int orx_wasi_lstat(const char *restrict p, struct stat *restrict st)
 int orx_wasi_fstat(int fd, struct stat *st)
 {
     int slot = rxj_dev_slot(fd);
+    if (slot >= 0 && rxj_dev_files[slot])  /* a file of orxWasmOpen()'s: the file's own, */
+    {                                      /* with the bits of its access mode, as below */
+        int64_t f[F_COUNT];
+        int rc = rxj_file_fstat(rxj_devs[slot] - 1, f);
+        if (rc != 0)
+        {
+            return rxj_result(rc);
+        }
+        rxj_fill_stat(st, f);
+        int m = rxj_dev_modes[slot];
+        st->st_mode = S_IFREG | (m == O_RDONLY ? 0444 : m == O_WRONLY ? 0200 : 0644);
+        return 0;
+    }
     if (slot >= 0)                     /* a device: a character device */
     {
         memset(st, 0, sizeof(*st));
@@ -774,4 +830,62 @@ int orx_wasi_symlink(const char *target, const char *link)
     }
     const char *path = rxj_path(link, buf, sizeof(buf));
     return path == NULL ? -1 : rxj_result(rxj_file_symlink(target, path));
+}
+
+/* ---- A Windows host: the sharing modes of a stream ----------------------------
+
+   Native Windows opens a stream's file with a sharing mode (_sopen(): an explicit
+   OPEN denies reading and writing to others unless SHARED, SHAREREAD or
+   SHAREWRITE; an implicit open denies writing), so that a second open that the
+   first one does not allow fails (EACCES, ERROR:13). WASI has no sharing modes.
+   SysWasmHost.hpp's orxWasmOpen() (main r13982) gives them to the host: here the
+   launcher opens the file (FileSys.java's file_open: java.nio with
+   ExtendedOpenOption.NOSHARE_READ and NOSHARE_WRITE, which follow Win32's rules,
+   tests/probe/sharing) and the file becomes a descriptor of this file's own, as a
+   device does, whose read, write, lseek, fstat and close go to the launcher.
+
+   Only on a Windows host, and only when something is denied: RX_SH_DENYNO
+   (SHARED) and any other host take libc's open() (-2), and so do devices
+   (__wrap_open above). A file opened by WASI is still a handle of the host's that
+   Windows checks against the others' sharing modes, so a SHARED stream and one
+   that denies still meet as they do natively. SysFile seeks to the end itself for
+   O_APPEND, which the launcher therefore does not ask for. */
+
+/* SysFile.hpp's RX_SH_* under ORX_WASM: Windows' _SH_* */
+#define RXJ_SH_DENYRW 0x10
+#define RXJ_SH_DENYWR 0x20
+#define RXJ_SH_DENYRD 0x30
+#define RXJ_SH_DENYNO 0x40
+
+/* file_open's flags and sharing */
+enum { RXJ_O_READ = 1, RXJ_O_WRITE = 2, RXJ_O_CREAT = 4, RXJ_O_EXCL = 8, RXJ_O_TRUNC = 16 };
+enum { RXJ_NOSHARE_READ = 1, RXJ_NOSHARE_WRITE = 2 };
+
+int orxWasmOpen(const char *name, int flags, int mode, int share)
+{
+    (void)mode;                        /* as WASI's open: no attributes on Windows */
+    const char *last;
+    if (!orx_wasi_windows() || share == RXJ_SH_DENYNO || rxj_device(name, &last) != 0)
+    {
+        return -2;
+    }
+    char buf[PATH_MAX];
+    const char *path = rxj_path(name, buf, sizeof(buf));
+    if (path == NULL)
+    {
+        return -1;
+    }
+    int access = flags & O_ACCMODE;
+    int f = (access != O_WRONLY ? RXJ_O_READ : 0) | (access != O_RDONLY ? RXJ_O_WRITE : 0)
+          | ((flags & O_CREAT) != 0 ? RXJ_O_CREAT : 0) | ((flags & O_EXCL) != 0 ? RXJ_O_EXCL : 0)
+          | ((flags & O_TRUNC) != 0 ? RXJ_O_TRUNC : 0);
+    int s = share == RXJ_SH_DENYRW ? RXJ_NOSHARE_READ | RXJ_NOSHARE_WRITE
+          : share == RXJ_SH_DENYWR ? RXJ_NOSHARE_WRITE
+          : share == RXJ_SH_DENYRD ? RXJ_NOSHARE_READ : 0;
+    int handle = rxj_file_open(path, f, s);
+    if (handle < 0)
+    {
+        return rxj_result(-handle);
+    }
+    return rxj_dev_descriptor(handle, access, 1);
 }

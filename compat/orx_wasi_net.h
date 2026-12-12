@@ -51,7 +51,6 @@ int orx_wasi_select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
 struct hostent *orx_wasi_gethostbyname(const char *);
 struct hostent *orx_wasi_gethostbyaddr(const void *, socklen_t, int);
 int orx_wasi_gethostname(char *, size_t);
-char *orx_wasi_inet_ntoa(struct in_addr);
 #ifdef __cplusplus
 }
 #endif
@@ -76,7 +75,4 @@ char *orx_wasi_inet_ntoa(struct in_addr);
 #define gethostbyname(n)              orx_wasi_gethostbyname(n)
 #define gethostbyaddr(a, l, t)        orx_wasi_gethostbyaddr(a, l, t)
 #define gethostname(b, l)             orx_wasi_gethostname(b, l)
-/* wasi-libc's (musl's) inet_ntoa() writes one buffer for every thread; glibc's is
-   per thread, and rxsock calls it outside its resolver lock (since r13970) */
-#define inet_ntoa(a)                  orx_wasi_inet_ntoa(a)
 #endif
