@@ -1,0 +1,91 @@
+IMPLICIT LINEOUT | WRITE REPLACE        | READY    | READY: | READY:
+IMPLICIT LINEOUT | WRITE APPEND         | READY    | READY: | READY:
+IMPLICIT LINEOUT | READ                 | READY    | READY: | READY:
+IMPLICIT LINEOUT | READ SHARED          | READY    | READY: | READY:
+IMPLICIT LINEOUT | BOTH SHARED          | READY    | READY: | READY:
+IMPLICIT LINEOUT | WRITE APPEND SHARED  | READY    | READY: | READY:
+IMPLICIT LINEOUT | IMPLICIT LINEIN      | READY    | READY | READY:
+IMPLICIT LINEOUT | IMPLICIT LINEOUT     | READY    | READY | READY:
+BOTH SHARED      | WRITE REPLACE        | READY:   | READY: | READY:
+BOTH SHARED      | WRITE APPEND         | READY:   | READY: | READY:
+BOTH SHARED      | READ                 | READY:   | READY: | READY:
+BOTH SHARED      | READ SHARED          | READY:   | READY: | READY:
+BOTH SHARED      | BOTH SHARED          | READY:   | READY: | READY:
+BOTH SHARED      | WRITE APPEND SHARED  | READY:   | READY: | READY:
+BOTH SHARED      | IMPLICIT LINEIN      | READY:   | READY | READY:
+BOTH SHARED      | IMPLICIT LINEOUT     | READY:   | READY | READY:
+BOTH             | WRITE REPLACE        | READY:   | READY: | READY:
+BOTH             | WRITE APPEND         | READY:   | READY: | READY:
+BOTH             | READ                 | READY:   | READY: | READY:
+BOTH             | READ SHARED          | READY:   | READY: | READY:
+BOTH             | BOTH SHARED          | READY:   | READY: | READY:
+BOTH             | WRITE APPEND SHARED  | READY:   | READY: | READY:
+BOTH             | IMPLICIT LINEIN      | READY:   | READY | READY:
+BOTH             | IMPLICIT LINEOUT     | READY:   | READY | READY:
+READ             | WRITE REPLACE        | READY:   | READY: | READY:
+READ             | WRITE APPEND         | READY:   | READY: | READY:
+READ             | READ                 | READY:   | READY: | READY:
+READ             | READ SHARED          | READY:   | READY: | READY:
+READ             | BOTH SHARED          | READY:   | READY: | READY:
+READ             | WRITE APPEND SHARED  | READY:   | READY: | READY:
+READ             | IMPLICIT LINEIN      | READY:   | READY | READY:
+READ             | IMPLICIT LINEOUT     | READY:   | READY | READY:
+READ SHARED      | WRITE REPLACE        | READY:   | READY: | READY:
+READ SHARED      | WRITE APPEND         | READY:   | READY: | READY:
+READ SHARED      | READ                 | READY:   | READY: | READY:
+READ SHARED      | READ SHARED          | READY:   | READY: | READY:
+READ SHARED      | BOTH SHARED          | READY:   | READY: | READY:
+READ SHARED      | WRITE APPEND SHARED  | READY:   | READY: | READY:
+READ SHARED      | IMPLICIT LINEIN      | READY:   | READY | READY:
+READ SHARED      | IMPLICIT LINEOUT     | READY:   | READY | READY:
+WRITE APPEND     | WRITE REPLACE        | READY:   | READY: | READY:
+WRITE APPEND     | WRITE APPEND         | READY:   | READY: | READY:
+WRITE APPEND     | READ                 | READY:   | READY: | READY:
+WRITE APPEND     | READ SHARED          | READY:   | READY: | READY:
+WRITE APPEND     | BOTH SHARED          | READY:   | READY: | READY:
+WRITE APPEND     | WRITE APPEND SHARED  | READY:   | READY: | READY:
+WRITE APPEND     | IMPLICIT LINEIN      | READY:   | READY | READY:
+WRITE APPEND     | IMPLICIT LINEOUT     | READY:   | READY | READY:
+BOTH SHAREREAD   | WRITE REPLACE        | READY:   | READY: | READY:
+BOTH SHAREREAD   | WRITE APPEND         | READY:   | READY: | READY:
+BOTH SHAREREAD   | READ                 | READY:   | READY: | READY:
+BOTH SHAREREAD   | READ SHARED          | READY:   | READY: | READY:
+BOTH SHAREREAD   | BOTH SHARED          | READY:   | READY: | READY:
+BOTH SHAREREAD   | WRITE APPEND SHARED  | READY:   | READY: | READY:
+BOTH SHAREREAD   | IMPLICIT LINEIN      | READY:   | READY | READY:
+BOTH SHAREREAD   | IMPLICIT LINEOUT     | READY:   | READY | READY:
+BOTH SHAREWRITE  | WRITE REPLACE        | READY:   | READY: | READY:
+BOTH SHAREWRITE  | WRITE APPEND         | READY:   | READY: | READY:
+BOTH SHAREWRITE  | READ                 | READY:   | READY: | READY:
+BOTH SHAREWRITE  | READ SHARED          | READY:   | READY: | READY:
+BOTH SHAREWRITE  | BOTH SHARED          | READY:   | READY: | READY:
+BOTH SHAREWRITE  | WRITE APPEND SHARED  | READY:   | READY: | READY:
+BOTH SHAREWRITE  | IMPLICIT LINEIN      | READY:   | READY | READY:
+BOTH SHAREWRITE  | IMPLICIT LINEOUT     | READY:   | READY | READY:
+
+java RW share all  | W trunc deny RW  | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW share all  | W deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW share all  | R deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW share all  | R share all      | ok  | ok
+java RW share all  | RW share all     | ok  | ok
+java RW deny RW    | W trunc deny RW  | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny RW    | W deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny RW    | R deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny RW    | R share all      | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny RW    | RW share all     | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny W     | W trunc deny RW  | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny W     | W deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny W     | R deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java RW deny W     | R share all      | ok  | ok
+java RW deny W     | RW share all     | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java R deny W      | W trunc deny RW  | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java R deny W      | W deny W         | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java R deny W      | R deny W         | ok  | ok
+java R deny W      | R share all      | ok  | ok
+java R deny W      | RW share all     | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java R share all   | W trunc deny RW  | ok  | FileSystemException: C:\Users\RUNNER~1\AppData\Local\Temp\rexxj-sharingprobe9329465525846010363\shared.txt: The process cannot access the file because it is being used by another process
+java R share all   | W deny W         | ok  | ok
+java R share all   | R deny W         | ok  | ok
+java R share all   | R share all      | ok  | ok
+java R share all   | RW share all     | ok  | ok
+(java rc 0)
