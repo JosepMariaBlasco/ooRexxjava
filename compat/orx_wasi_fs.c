@@ -845,7 +845,7 @@ int orx_wasi_symlink(const char *target, const char *link)
    device does, whose read, write, lseek, fstat and close go to the launcher.
 
    Only on a Windows host: any other host takes libc's open() (-2), and so do
-   devices (__wrap_open above). RX_SH_DENYNO (SHARED) comes here too, denying
+   devices (__wrap_open above) and a name that ends with a separator. RX_SH_DENYNO (SHARED) comes here too, denying
    nothing: through WASI, Windows refused the open just the same, but Endive gave
    the violation as EIO (ERROR:5, where native ooRexx says ERROR:13;
    results/sharing). SysFile seeks to the end itself for O_APPEND, which the
@@ -874,6 +874,12 @@ int orxWasmOpen(const char *name, int flags, int mode, int share)
     if (path == NULL)
     {
         return -1;
+    }
+    /* "file\" names a directory, which WASI refuses (ENOTDIR, ENOENT); java.nio would
+       drop the separator and open the file (Stream's test_bug_1940) */
+    if (rxj_names_directory(path))
+    {
+        return -2;
     }
     int access = flags & O_ACCMODE;
     int f = (access != O_WRONLY ? RXJ_O_READ : 0) | (access != O_RDONLY ? RXJ_O_WRITE : 0)
