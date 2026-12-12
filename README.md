@@ -190,7 +190,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13964 from SourceForge, which has the
+access (wasi-sdk 34, ooRexx trunk r13979 from SourceForge, which has the
 generic WebAssembly layer, `platform/hosted`, since r13881, and the host's end of
 line since r13889,
 BSF4ooRexx's SVN `branches/850` at the revision `BSF_REV` from SourceForge,
@@ -783,6 +783,27 @@ native's (TMP, TEMP, USERPROFILE). Linux **430 of 447**, 0 failures
 (`suite-jvm-r13964-server.csv`); Windows **419 of 447** (run 48780711377,
 `suite-jvm-r13964-windows-java25.csv`): `File` has only the `fsutil` test left.
 
+On trunk r13979 (12/12/2026; test/trunk r13979): r13968 has a Windows host give names
+as the file system stores them, take only the hidden attribute as hidden, match
+SysFileTree's patterns as native Windows and return Windows' error codes from RexxUtil.
+It asks the host two new questions, which `compat/orx_wasi_fs.c` answers through
+`FileSys.java`: `orxWasmStoredName()` (an 8.3 name's long name, `toRealPath` without
+following links) and `orxWasmFileHidden()` (`dos:hidden`). The names probe on Windows
+now prints what native prints, **line for line** (`windows-java-r13979.out`, run
+48951878795; 13 lines before). r13970 (#2222) has rxsock convert addresses outside its
+resolver lock, and wasi-libc's `inet_ntoa()` has one buffer for every thread:
+`compat/orx_wasi_net.h` gives rxsock one per thread, as glibc's. Linux **430 of 447**,
+25,987 tests, 0 failures (`suite-jvm-r13979-server.csv`; the 17 are ooSockets').
+Windows **423 of 447** (runs 48952606208 and, for `SPECIAL`'s timeout, 48953871067;
+`suite-jvm-r13979-windows-java25.csv`): with test/trunk r13969 and r13979 `OPTIONS`,
+`STREAM`, `SysSearchPath`, `rexx_command` and `rxQueue` take Windows' way and pass, and
+`Stream` has 1 failure left of 7. Left: ooSockets' 17; `Stream`'s `TEST_STATE_ERROR` (a
+file open in the same process cannot be opened again for `write replace` natively, by
+Windows' sharing modes, which java.nio does not ask for); `RexxInfo`'s executable
+(`rexx.cmd` is expected for NODE only); `keyword/ADDRESS`'s UNC current directory; `File`'s
+`fsutil` test; `DateTime`'s locale (RFE #894); `SysFileTree`'s temporary-path listing;
+`SysSleep`'s Unix tolerances (it fails in nearly every Windows run since r13358).
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").
@@ -794,7 +815,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13964 or later, our base and minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13979 or later, our base and minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |

@@ -117,3 +117,11 @@ rexxj (`<name>-windows-java-r13957.out`, runs 48760489416, 48760497903, 48760507
   opens a device with any path that ends in its name but cannot read its attributes,
   which Endive's path_open asks for first (`tests/probe/devices/`, run 48764650725).
   `compat/orx_wasi_fs.c` now keeps a device out of WASI (see its comment).
+
+## On r13979 (12/12/2026): as native
+
+`windows-java-r13979.out` (windows-probe.yml run 48951878795) differs from
+`windows-native-r13856.out` in **0 of 586** lines. r13968 put the four rows above in the
+platform code (names as stored, `isHidden` by the attribute, `*.*` as Windows' and
+RexxUtil's Windows codes); our host answers its two new questions,
+`orxWasmStoredName()` and `orxWasmFileHidden()` (`compat/orx_wasi_fs.c`, `FileSys.java`).
