@@ -829,7 +829,8 @@ gave 0. `compat/orx_wasi_fs.c`'s `open()` now asks the launcher's stat for such 
 type, by its name, and `orx_wasi_fstat` gives it: a FIFO is transient, `/dev/null` a
 character device, as natively. Linux **430 of 447**, 25,989 tests, 0 failures
 (`suite-jvm-r13991-server.csv`; `SPECIAL` run alone, the kernel killed the warm JVM for
-memory with two groups at once): as r13983, plus the two new tests.
+memory with two groups at once); Windows **425 of 447** (run 48989159781,
+`suite-jvm-r13991-windows-java25.csv`): both as r13983, plus the two new tests.
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
