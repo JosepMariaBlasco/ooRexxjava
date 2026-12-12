@@ -229,8 +229,12 @@ final class Run {
     /** The module's JNIEnv *, once known (Natives). */
     volatile int jniEnv;
 
-    /** What the run opened and must close when it ends: sockets (Net), connections (RxApi). */
-    final Set<Integer> sockets = ConcurrentHashMap.newKeySet(), apiHandles = ConcurrentHashMap.newKeySet();
+    /**
+     * What the run opened and must close when it ends: sockets (Net), connections (RxApi),
+     * files and devices opened by the launcher (FileSys: file_open, dev_open).
+     */
+    final Set<Integer> sockets = ConcurrentHashMap.newKeySet(), apiHandles = ConcurrentHashMap.newKeySet(),
+                       files = ConcurrentHashMap.newKeySet();
 
     private volatile boolean ended;
     private volatile int exitCode = -1;
@@ -542,6 +546,8 @@ final class Run {
         entries.close();
         for (Integer h : new ArrayList<>(sockets)) Net.close(h);
         for (Integer h : new ArrayList<>(apiHandles)) RxApi.close(h);
+        for (Integer h : new ArrayList<>(files)) FileSys.devClose(h);
+        files.clear();
         Jni.releaseRun(id);
         try {
             wasi.close();

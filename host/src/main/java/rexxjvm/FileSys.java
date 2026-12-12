@@ -127,10 +127,7 @@ final class FileSys {
         if (read) options.add(StandardOpenOption.READ);
         if (write) options.add(StandardOpenOption.WRITE);
         try {
-            FileChannel c = FileChannel.open(Paths.get(name), options);
-            int h = NEXT_DEVICE.getAndIncrement() & 0x3fffffff;
-            DEVICES.put(h, c);
-            return h;
+            return own(FileChannel.open(Paths.get(name), options), null);
         } catch (InvalidPathException x) {
             return -ENOENT;
         } catch (IOException | UnsupportedOperationException x) {
@@ -171,7 +168,23 @@ final class FileSys {
         }
     }
 
+    /**
+     * A handle for c (p: the file's path, for fstat; null for a device). The current run
+     * owns it: Run.end() closes it if the run ends first, as the end of a process would
+     * (WASI's descriptors are closed there by wasi.close(); these are not WASI's).
+     */
+    private static int own(FileChannel c, Path p) {
+        int h = NEXT_DEVICE.getAndIncrement() & 0x3fffffff;
+        if (p != null) FILES.put(h, p);
+        DEVICES.put(h, c);
+        Run r = Run.current();
+        if (r != null) r.files.add(h);
+        return h;
+    }
+
     static int devClose(int h) {
+        Run r = Run.current();
+        if (r != null) r.files.remove(h);
         FILES.remove(h);
         FileChannel c = DEVICES.remove(h);
         if (c == null) return EINVAL;
@@ -203,11 +216,7 @@ final class FileSys {
         if ((flags & O_TRUNC) != 0 && write) options.add(StandardOpenOption.TRUNCATE_EXISTING);
         if (share != 0) Sharing.add(options, (share & NOSHARE_READ) != 0, (share & NOSHARE_WRITE) != 0);
         try {
-            FileChannel c = FileChannel.open(p, options);
-            int h = NEXT_DEVICE.getAndIncrement() & 0x3fffffff;
-            FILES.put(h, p);
-            DEVICES.put(h, c);
-            return h;
+            return own(FileChannel.open(p, options), p);
         } catch (IOException | UnsupportedOperationException x) {
             int e = error(x);
             // a sharing (or lock) violation is a FileSystemException of its own, with
