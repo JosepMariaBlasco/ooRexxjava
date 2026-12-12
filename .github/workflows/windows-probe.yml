@@ -35,6 +35,11 @@ jobs:
           (cd host && mvn -q -B clean package -DskipTests -Pembedded -Dwasm.file="$GITHUB_WORKSPACE/dist/rexx.wasm")
           cp host/target/rexxj.jar dist/
           cp launchers/windows/*.cmd dist/
+      - name: rexxjs.exe, the warm JVM's client (as windows-suite.yml)
+        run: |
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 >/dev/null
+          rm -f dist/rexxjs
+          x86_64-w64-mingw32-gcc -O2 -Wall -municode -o dist/rexxjs.exe client/rexxjs_win.c -lws2_32 -static
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -66,6 +71,7 @@ jobs:
           SCRIPT: ${{ inputs.script }}
         run: |
           $d = (Resolve-Path dist).Path
+          $env:REXXJVM_DIST = $d
           & "$d\rexx.cmd" $env:SCRIPT 2>&1
           "(exit $LASTEXITCODE)"
       - name: The program, with native ooRexx
