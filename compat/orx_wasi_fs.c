@@ -62,6 +62,10 @@ RXJ_IMPORT(file_real_name)
 int rxj_file_real_name(const char *path, char *buf, int size);
 RXJ_IMPORT(file_hidden)
 int rxj_file_hidden(const char *path);
+RXJ_IMPORT(file_attributes)
+int rxj_file_attributes(const char *path);
+RXJ_IMPORT(file_set_attributes)
+int rxj_file_set_attributes(const char *path, int attributes);
 RXJ_IMPORT(file_stored_name)
 int rxj_file_stored_name(const char *path, char *buf, int size);
 RXJ_IMPORT(file_symlink)
@@ -839,6 +843,33 @@ int orxWasmFileHidden(const char *name)
     }
     const char *path = rxj_path(name, buf, sizeof(buf));
     return path == NULL ? -1 : rxj_file_hidden(path);
+}
+
+/* SysWasmHost.hpp's orxWasmFileAttributes(), for a Windows host: the file's
+   archive, hidden, read-only and system attributes (ORX_WASM_ATTRIBUTE_*, the
+   launcher's bits are the same), -1 elsewhere or when the launcher cannot tell.
+   Nothing is remembered between calls, so a NULL name has nothing to forget */
+int orxWasmFileAttributes(const char *name)
+{
+    char buf[PATH_MAX];
+    if (name == NULL || !orx_wasi_windows())
+    {
+        return -1;
+    }
+    const char *path = rxj_path(name, buf, sizeof(buf));
+    return path == NULL ? -1 : rxj_file_attributes(path);
+}
+
+/* orxWasmSetFileAttributes(): 1 set, 0 not, -1 elsewhere (no such attributes) */
+int orxWasmSetFileAttributes(const char *name, int attributes)
+{
+    char buf[PATH_MAX];
+    if (!orx_wasi_windows())
+    {
+        return -1;
+    }
+    const char *path = rxj_path(name, buf, sizeof(buf));
+    return path == NULL ? 0 : rxj_file_set_attributes(path, attributes);
 }
 
 /* SysWasmHost.hpp's orxWasmStoredName(), for a Windows host: the last name of an

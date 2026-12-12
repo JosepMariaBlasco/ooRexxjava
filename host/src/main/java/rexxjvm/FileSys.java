@@ -32,6 +32,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributeView;
+import java.nio.file.attribute.DosFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
@@ -81,6 +83,13 @@ final class FileSys {
             // a Windows host's hidden attribute (orxWasmFileHidden()): 1, 0, -1 cannot tell
             new HostFunction("rexxjvm", "file_hidden", List.of(ValType.I32), i32,
                 (inst, a) -> new long[] { hidden(path(inst.memory(), (int) a[0])) }),
+            // a Windows host's attributes for SysFileTree (orxWasmFileAttributes(),
+            // orxWasmSetFileAttributes()): ORX_WASM_ATTRIBUTE_* bits, -1 cannot tell;
+            // to set, 1 set, 0 not, -1 cannot
+            new HostFunction("rexxjvm", "file_attributes", List.of(ValType.I32), i32,
+                (inst, a) -> new long[] { attributes(path(inst.memory(), (int) a[0])) }),
+            new HostFunction("rexxjvm", "file_set_attributes", List.of(ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { setAttributes(path(inst.memory(), (int) a[0]), (int) a[1]) }),
             // the last name as stored (orxWasmStoredName()): an 8.3 name's long name
             new HostFunction("rexxjvm", "file_stored_name", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { storedName(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
@@ -465,6 +474,46 @@ final class FileSys {
             return (Boolean) Files.getAttribute(p, "dos:hidden", NOFOLLOW) ? 1 : 0;
         } catch (IOException | RuntimeException x) {
             return -1;
+        }
+    }
+
+    /** SysWasmHost.hpp's ORX_WASM_ATTRIBUTE_* bits. */
+    static final int A_ARCHIVE = 1, A_HIDDEN = 2, A_READONLY = 4, A_SYSTEM = 8;
+
+    /**
+     * A Windows host's archive, hidden, read-only and system attributes of an existing
+     * file, as SysFileTree shows them (DosFileAttributes); -1 if they cannot be told.
+     * Links are not followed: native ooRexx lists a link's own (FindFirstFile).
+     */
+    static int attributes(Path p) {
+        if (p == null) return -1;
+        try {
+            DosFileAttributes d = Files.readAttributes(p, DosFileAttributes.class, NOFOLLOW);
+            return (d.isArchive() ? A_ARCHIVE : 0) | (d.isHidden() ? A_HIDDEN : 0)
+                 | (d.isReadOnly() ? A_READONLY : 0) | (d.isSystem() ? A_SYSTEM : 0);
+        } catch (IOException | RuntimeException x) {
+            return -1;
+        }
+    }
+
+    /**
+     * Sets them (SysFileTree's new mask): 1 set; 0 not, the file keeps what it had, as
+     * natively when SetFileAttributes fails; -1 if the file system has no such attributes.
+     */
+    static int setAttributes(Path p, int a) {
+        if (p == null) return 0;
+        DosFileAttributeView v = Files.getFileAttributeView(p, DosFileAttributeView.class, NOFOLLOW);
+        if (v == null) return -1;
+        try {
+            v.setArchive((a & A_ARCHIVE) != 0);
+            v.setHidden((a & A_HIDDEN) != 0);
+            v.setReadOnly((a & A_READONLY) != 0);
+            v.setSystem((a & A_SYSTEM) != 0);
+            return 1;
+        } catch (UnsupportedOperationException x) {
+            return -1;
+        } catch (IOException | RuntimeException x) {
+            return 0;
         }
     }
 
