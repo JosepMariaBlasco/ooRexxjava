@@ -4,7 +4,9 @@ parse var temp d ':' .
 f = temp'\rexxj-drive-test.txt'
 do
   call lineout f, 'on' d; call lineout f
-  say linein(f) (stream(f, 'C', 'query exists') == f)
+  /* as native: the name as stored, so TEMP's short name (RUNNER~1) comes back long */
+  e = stream(f, 'C', 'query exists')
+  say linein(f) (e \== '' & pos('~', e) == 0 & e~caselessEquals(qualify(e)))
 finally
   call stream f, 'C', 'close'
   call SysFileDelete f
