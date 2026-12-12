@@ -8,7 +8,7 @@ Stream's `TEST_STATE_ERROR` is one such pair (`BOTH SHARED`, then `WRITE REPLACE
 | Run | Second opens that fail |
 |---|---:|
 | native Windows (`windows-native-r13979.out`, windows-native.yml run 48955006452) | **53 of 64** (`ERROR:13`) |
-| rexxj on Windows (`windows-java-r13979.out`, windows-probe.yml run 48954965851) | **0 of 64** |
+| rexxj on Windows (`windows-java-r13979.out`, windows-probe.yml run 48954984570) | **0 of 64** |
 
 Why: native Windows passes a sharing mode to `_sopen()` (`StreamNative.cpp`: an
 explicit OPEN is `RX_SH_DENYRW` unless SHARED, SHAREREAD or SHAREWRITE; an implicit
