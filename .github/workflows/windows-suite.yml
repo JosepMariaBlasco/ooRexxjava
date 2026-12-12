@@ -33,6 +33,9 @@ on:
       server:
         description: Through the warm JVM (rexxjs.exe), as on Linux
         default: 'true'
+      preopen:
+        description: REXXJ_PREOPEN (experimental, the UNC probe), empty for none
+        default: ''
 jobs:
   prepare:
     runs-on: ubuntu-latest
@@ -129,6 +132,8 @@ jobs:
           chmod +x "$W/dist-test/rexx-bash"; cat "$W/dist-test/rexx-bash"
           "$W/dist-test/rexx-bash" -e 'parse version v; say v; say .RexxInfo~platform .RexxInfo~executable directory()'
       - name: Run the suite
+        env:
+          REXXJ_PREOPEN: ${{ inputs.preopen }}
         run: |
           W=$(cd .. && pwd)
           SUITE="$W/oorexx-test" "$W/tools/tests/run-suite.sh" "$W/dist-test/rexx-bash" "$RUNNER_TEMP/suite-windows" \

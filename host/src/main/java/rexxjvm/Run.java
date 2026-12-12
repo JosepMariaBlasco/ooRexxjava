@@ -274,6 +274,18 @@ final class Run {
                 String s = r.getPath();
                 if (s.length() >= 2 && s.charAt(1) == ':' && r.isDirectory()) ob.withDirectory(WinPath.drive(s.charAt(0)), r.toPath());
             }
+            // Experimental, for the UNC probe (tests/probe/unc.rex): more host directories
+            // to preopen, ';'-separated (\\server\share, seen by the module as //server/share)
+            Map<String, String> pe = o.env != null ? o.env : System.getenv();
+            for (Map.Entry<String, String> e : pe.entrySet()) {
+                if (!e.getKey().equalsIgnoreCase("REXXJ_PREOPEN")) continue;
+                for (String d : e.getValue().split(";")) {
+                    if (d.isBlank()) continue;
+                    String g = WinPath.toGuest(d.trim());
+                    while (g.length() > 1 && g.endsWith("/")) g = g.substring(0, g.length() - 1);
+                    ob.withDirectory(g, Path.of(d.trim()));
+                }
+            }
         } else {
             ob.withDirectory("/", Path.of("/"));
         }

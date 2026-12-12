@@ -15,6 +15,9 @@ on:
       native:
         description: Native ooRexx installer to run it with too (a file of SourceForge's oorexx/5.3.0beta; it keeps only its five newest builds). Empty for none; for native ooRexx built from SVN, windows-native.yml's "program"
         default: ''
+      preopen:
+        description: REXXJ_PREOPEN for rexxj (experimental, the UNC probe), empty for none
+        default: ''
 jobs:
   jar:
     runs-on: ubuntu-latest
@@ -64,6 +67,7 @@ jobs:
         shell: pwsh
         env:
           SCRIPT: ${{ inputs.script }}
+          REXXJ_PREOPEN: ${{ inputs.preopen }}
         run: |
           $d = (Resolve-Path dist).Path
           & "$d\rexx.cmd" $env:SCRIPT 2>&1
