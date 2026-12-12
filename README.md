@@ -797,9 +797,9 @@ resolver lock, and wasi-libc's `inet_ntoa()` has one buffer for every thread:
 Windows **423 of 447** (runs 48952606208 and, for `SPECIAL`'s timeout, 48953871067;
 `suite-jvm-r13979-windows-java25.csv`): with test/trunk r13969 and r13979 `OPTIONS`,
 `STREAM`, `SysSearchPath`, `rexx_command` and `rxQueue` take Windows' way and pass, and
-`Stream` has 1 failure left of 7. Left: ooSockets' 17; `Stream`'s `TEST_STATE_ERROR` (a
-file open in the same process cannot be opened again for `write replace` natively, by
-Windows' sharing modes, which java.nio does not ask for); `RexxInfo`'s executable
+`Stream` has 1 failure left of 7. Left: ooSockets' 17; `Stream`'s `TEST_STATE_ERROR` (opening
+for `write replace` a file that the same program has open should fail on Windows; here
+it succeeds: not looked into yet); `RexxInfo`'s executable
 (`rexx.cmd` is expected for NODE only); `keyword/ADDRESS`'s UNC current directory; `File`'s
 `fsutil` test; `DateTime`'s locale (RFE #894); `SysFileTree`'s temporary-path listing;
 `SysSleep`'s Unix tolerances (it fails in nearly every Windows run since r13358).
