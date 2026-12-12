@@ -6,12 +6,14 @@
 say 'platform:' .RexxInfo~platform
 d = .File~new(.File~temporaryPath)~absolutePath'\orx-sockattr-'random(1, 99999)
 call SysMkDir d
-/* the socket file, made by PowerShell 7 (.NET's UnixDomainSocketEndPoint): bind and close */
+/* the socket file, made by PowerShell 7 (.NET's UnixDomainSocketEndPoint), kept bound
+   for 30 seconds in the background (closing it deletes the file) */
 ps = '$s = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,' ,
      '[Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified);' ,
-     "$s.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new('"d"\sock')); $s.Close()"
-'pwsh -NoProfile -Command "'ps'"'
-say 'pwsh rc' rc
+     "$s.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new('"d"\sock')); Start-Sleep 30"
+'start "" /b pwsh -NoProfile -Command "'ps'"'
+say 'start rc' rc
+do 20 while \.File~new(d'\sock')~exists & \SysFileExists(d'\sock'); call SysSleep 0.5; end
 call lineout d'\file.txt', 'x'; call lineout d'\file.txt'
 call SysMkDir d'\dir'
 do n over .array~of('sock', 'file.txt', 'dir')
@@ -33,5 +35,5 @@ say '  SysFileTree' s.0 (s.0 > 0)~?(s.1, '')
 call SysFileTree d'\long\*', s., 'BO'
 say '  (without \\?\)' s.0 (s.0 > 0)~?(s.1, '')
 say '  SysRmDir' SysRmDir(long'\sub') SysRmDir(long)
-call SysFileDelete d'\sock'; call SysFileDelete d'\file.txt'
+call SysSleep 30; call SysFileDelete d'\sock'; call SysFileDelete d'\file.txt'
 call SysRmDir d'\dir'; call SysRmDir d
