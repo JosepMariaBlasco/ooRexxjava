@@ -1,0 +1,22 @@
+"(exit $LASTEXITCODE)"
+file: C:\Users\runneradmin\AppData\Local\Temp\rexxj-leak-39451.txt
+dist: D:\a\ooRexxjava\ooRexxjava\dist
+1. the warm JVM, a program that ends normally without closing it
+  holder: open BOTH READY:
+  holder: ends without closing
+  opener: open READ SHARED READY: READY:
+2. the warm JVM, a program killed while it holds it (its rexxjs.exe)
+  holder: open BOTH READY:
+  opener: open READ SHARED ERROR:13 ERROR:13 Permission denied
+SUCCESS: The process "rexxjs.exe" with PID 8648 has been terminated.
+  opener: open READ SHARED ERROR:13 ERROR:13 Permission denied
+  opener: open READ SHARED ERROR:13 ERROR:13 Permission denied
+rexxjs: server stopped
+3. after the warm JVM ended
+  opener: open READ SHARED READY: READY:
+4. the embedded mode
+embedded, close: holder READY:; while open: READY: READY:; after the holder's Rexx closed: READY: READY:
+embedded, local: holder READY:; while open: ERROR:13 ERROR:13 Permission denied; after the holder's Rexx closed: READY: READY:
+embedded, keep: holder READY:; while open: ERROR:13 ERROR:13 Permission denied; after the holder's Rexx closed: READY: READY:
+(java rc 0)
+(exit 0)
