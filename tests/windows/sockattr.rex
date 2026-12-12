@@ -7,9 +7,10 @@ say 'platform:' .RexxInfo~platform
 d = .File~new(.File~temporaryPath)~absolutePath'\orx-sockattr-'random(1, 99999)
 call SysMkDir d
 /* the socket file, made by PowerShell 7 (.NET's UnixDomainSocketEndPoint): bind and close */
-'pwsh -NoProfile -Command "$s = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,',
-  '[Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified);',
-  '$s.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new(''' || d || '\sock''')); $s.Close()"'
+ps = '$s = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::Unix,' ,
+     '[Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Unspecified);' ,
+     "$s.Bind([Net.Sockets.UnixDomainSocketEndPoint]::new('"d"\sock')); $s.Close()"
+'pwsh -NoProfile -Command "'ps'"'
 say 'pwsh rc' rc
 call lineout d'\file.txt', 'x'; call lineout d'\file.txt'
 call SysMkDir d'\dir'
