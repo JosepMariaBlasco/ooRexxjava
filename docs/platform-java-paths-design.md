@@ -8,7 +8,8 @@
 > `windowsHostShell()`), measured with the suite under Node on Windows. The
 > user decided that JAVA uses it: on a JVM on Windows we give those objects,
 > instead of rules of our own in Java. `rexxjvm.Names` and JAVA's own
-> `SysFileSystem.cpp` (7 December, `ea677a2`) are removed. The aim below
+> `SysFileSystem.cpp` (7 December, `ea677a2`) are removed, and on 12 December
+> `SysJavaHost.hpp` and `rexxjvm.Platform` (unused since 8 December). The aim below
 > (paths as native ooRexx's on each system) and the baseline
 > (`tests/probe/names.rex`, `results/names/`) stand.
 >

@@ -8,13 +8,12 @@ ooRexx chooses its platform code by directory (`platform/unix`,
 directory in their place, with the same paths from the tree's root
 (`interpreter/platform/java/SysFileSystem.cpp`, say).
 
-Its own files today (`docs/platform-java-paths-design.md`):
+Its own files today (`docs/platform-java-paths-design.md`; `SysJavaHost.hpp`,
+the host's facts, unused since 8/12/2026, was removed on 12/12/2026):
 
 - `rexxapi/common/platform/java/SysHostConnection.cpp`, `.hpp` (new): the
   Rexx API server shared between processes over the host's connections, and
   the `HostApiDaemon` that `platform/hosted` asks for it.
-- `common/platform/java/SysJavaHost.hpp` (new): the host's facts, asked of
-  the launcher (`host/.../Platform.java`). Nothing includes it since 8/12/2026.
 
 It has no file taken from `platform/unix`: since 8/12/2026 (r13877) what
 differs between hosts is asked by unix's own code of `platform/hosted`

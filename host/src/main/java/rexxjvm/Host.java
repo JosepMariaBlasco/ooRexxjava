@@ -66,8 +66,6 @@ final class Host {
             new HostFunction("rexxjvm", "library_directory", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
                                               libraryDirectory()) }),
-            new HostFunction("rexxjvm", "platform_fact", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
-                (inst, a) -> new long[] { put(inst.memory(), (int) a[1], (int) a[2], Platform.fact((int) a[0])) }),
             new HostFunction("rexxjvm", "signal_wait", i32, i32, (inst, a) -> new long[] { signalWait((int) a[0]) }));
     }
 
