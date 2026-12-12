@@ -74,6 +74,12 @@ final class FileSys {
             // the same for any file: realpath() on a Windows host
             new HostFunction("rexxjvm", "file_real_name", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { realPath(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2], false) }),
+            // a Windows host's hidden attribute (orxWasmFileHidden()): 1, 0, -1 cannot tell
+            new HostFunction("rexxjvm", "file_hidden", List.of(ValType.I32), i32,
+                (inst, a) -> new long[] { hidden(path(inst.memory(), (int) a[0])) }),
+            // the last name as stored (orxWasmStoredName()): an 8.3 name's long name
+            new HostFunction("rexxjvm", "file_stored_name", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { storedName(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
             new HostFunction("rexxjvm", "file_symlink", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { symlink(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
                                                   path(inst.memory(), (int) a[1])) }),
@@ -330,6 +336,32 @@ final class FileSys {
             Path r = p.toRealPath();
             if (directory && !Files.isDirectory(r)) return ENOTDIR;
             return Host.put(m, buf, size, WinPath.toGuest(r.toString())) == 1 ? 0 : ENAMETOOLONG;
+        } catch (IOException | RuntimeException x) {
+            return error(x);
+        }
+    }
+
+    /** The DOS hidden attribute of a file (its own, not a link's target): 1, 0, or -1 if unknown. */
+    static int hidden(Path p) {
+        if (p == null) return -1;
+        try {
+            return (Boolean) Files.getAttribute(p, "dos:hidden", NOFOLLOW) ? 1 : 0;
+        } catch (IOException | RuntimeException x) {
+            return -1;
+        }
+    }
+
+    /**
+     * The last name of an existing file as the file system stores it, without its
+     * directory: the case it was made with, the long name of an 8.3 name. Links are not
+     * followed, so a link's own name is given, not its target's.
+     */
+    static int storedName(Memory m, Path p, int buf, int size) {
+        if (p == null) return ENOENT;
+        try {
+            Path name = p.toRealPath(NOFOLLOW).getFileName();
+            if (name == null) return ENOENT;
+            return Host.put(m, buf, size, name.toString()) == 1 ? 0 : ENAMETOOLONG;
         } catch (IOException | RuntimeException x) {
             return error(x);
         }

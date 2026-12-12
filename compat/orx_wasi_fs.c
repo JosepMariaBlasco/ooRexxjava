@@ -58,6 +58,10 @@ RXJ_IMPORT(file_real_path)
 int rxj_file_real_path(const char *path, char *buf, int size);
 RXJ_IMPORT(file_real_name)
 int rxj_file_real_name(const char *path, char *buf, int size);
+RXJ_IMPORT(file_hidden)
+int rxj_file_hidden(const char *path);
+RXJ_IMPORT(file_stored_name)
+int rxj_file_stored_name(const char *path, char *buf, int size);
 RXJ_IMPORT(file_symlink)
 int rxj_file_symlink(const char *target, const char *link);
 RXJ_IMPORT(file_set_times)
@@ -731,6 +735,33 @@ char *orx_wasi_realpath(const char *p, char *resolved)
     }
     orx_wasi_name_back(real);
     return resolved != NULL ? strcpy(resolved, real) : strdup(real);
+}
+
+/* SysWasmHost.hpp's orxWasmFileHidden(), for a Windows host: the file's hidden
+   attribute, 1 or 0; -1 elsewhere, or when the launcher cannot tell */
+int orxWasmFileHidden(const char *name)
+{
+    char buf[PATH_MAX];
+    if (!orx_wasi_windows())
+    {
+        return -1;
+    }
+    const char *path = rxj_path(name, buf, sizeof(buf));
+    return path == NULL ? -1 : rxj_file_hidden(path);
+}
+
+/* SysWasmHost.hpp's orxWasmStoredName(), for a Windows host: the last name of an
+   existing file as the file system stores it (the long name of an 8.3 name), without
+   its directory, 1; 0 elsewhere, or when the launcher cannot tell or it does not fit */
+int orxWasmStoredName(const char *name, char *buf, int size)
+{
+    char p[PATH_MAX];
+    if (!orx_wasi_windows() || buf == NULL || size <= 0)
+    {
+        return 0;
+    }
+    const char *path = rxj_path(name, p, sizeof(p));
+    return path != NULL && rxj_file_stored_name(path, buf, size) == 0 ? 1 : 0;
 }
 
 int orx_wasi_symlink(const char *target, const char *link)
