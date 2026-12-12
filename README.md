@@ -190,7 +190,7 @@ The full report is in [`docs/poc-20261101.md`](docs/poc-20261101.md)
 ```
 
 Needs `svn`, `git`, `cmake`, `make`, Java 11 or later (22 or later for the jar's fallback without `Unsafe`) and Maven, and network
-access (wasi-sdk 34, ooRexx trunk r13983 from SourceForge, which has the
+access (wasi-sdk 34, ooRexx trunk r13991 from SourceForge, which has the
 generic WebAssembly layer, `platform/hosted`, since r13881, and the host's end of
 line since r13889,
 BSF4ooRexx's SVN `branches/850` at the revision `BSF_REV` from SourceForge,
@@ -820,6 +820,17 @@ Left: ooSockets' 17; `keyword/ADDRESS`'s UNC current directory; `File`'s `fsutil
 `DateTime`'s locale (RFE #894); `SysFileTree`'s temporary-path listing; `SysSleep`'s Unix
 tolerances.
 
+On trunk r13991 (12/12/2026; test/trunk r13991): r13990 fixes bug #2223 (CHARS and LINES
+lost a character of a pipe or a FIFO: `SysFile::hasData()` now keeps the byte it reads),
+and r13991 tests it on a FIFO. Under JAVA those tests failed differently: WASI has no
+file type for a FIFO, a socket or a device, and Endive's fstat gives them UNKNOWN
+(`st_mode` 0; `tests/probe/fifo`), so SysFile took a FIFO for an empty file and CHARS
+gave 0. `compat/orx_wasi_fs.c`'s `open()` now asks the launcher's stat for such a file's
+type, by its name, and `orx_wasi_fstat` gives it: a FIFO is transient, `/dev/null` a
+character device, as natively. Linux **430 of 447**, 25,989 tests, 0 failures
+(`suite-jvm-r13991-server.csv`; `SPECIAL` run alone, the kernel killed the warm JVM for
+memory with two groups at once): as r13983, plus the two new tests.
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").
@@ -831,7 +842,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13983 or later, our base and minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
+| `0001-wasi.patch` | The WASI patch, applied on ooRexx's trunk (r13991, our base; r13983 or later, our minimum: the generic WebAssembly layer, `platform/hosted`, is there since r13881, and a host's end of line, `orxWasmLineEnd()`, since r13889; until 09/12/2026 the layer came from `oorexxwasm`'s 0001, and the patch was named `0001-wasi-on-top-of-oorexxwasm-0001.patch`). Two files, rxsock's sources (the host's sockets, `AF_INET`'s number): everything else is trunk's WebAssembly options and hooks (`build.sh`, `compat/`) |
 | `platform/java/`, `scripts/platform-java.sh` | ooRexx's platform code for the JVM, beside `platform/unix` and `platform/windows` (since 07/12/2026): the script makes `platform/java` in the source tree, a mirror whose files include unix's, and puts this directory's files in their place. None yet: see `docs/platform-java-inventory.md`. |
 | `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |

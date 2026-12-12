@@ -406,7 +406,34 @@ static int rxj_dev_descriptor(int handle, int access, int file)
     return -1;
 }
 
+/* WASI has no file type for a FIFO, a socket or a device: Endive's fstat gives
+   them UNKNOWN (st_mode 0; tests/probe/fifo), so SysFile took a FIFO for a file
+   of size 0, not for a transient stream (CHARS and LINES gave 0: bug #2223's
+   tests, r13991), and /dev/null for a file, not for a device. open() asks the
+   launcher's stat for such a file's type, by its name, and orx_wasi_fstat
+   gives it; close() forgets it */
+#define RXJ_TYPES_MAX 1024
+static mode_t rxj_types[RXJ_TYPES_MAX];
+static int rxj_stat(const char *p, struct stat *st, int follow);
+
 int __real_open(const char *path, int flags, ...);
+static int rxj_open(const char *path, int flags, mode_t mode)
+{
+    int fd = __real_open(path, flags, mode);
+    if (fd >= 0 && fd < RXJ_TYPES_MAX)
+    {
+        int e = errno;
+        struct stat st;
+        rxj_types[fd] = 0;
+        if (fstat(fd, &st) == 0 && (st.st_mode & S_IFMT) == 0 && rxj_stat(path, &st, 1) == 0)
+        {
+            rxj_types[fd] = st.st_mode & S_IFMT;
+        }
+        errno = e;
+    }
+    return fd;
+}
+
 int __wrap_open(const char *path, int flags, ...)
 {
     mode_t mode = 0;
@@ -421,7 +448,7 @@ int __wrap_open(const char *path, int flags, ...)
     size_t length = rxj_device(path, &last);
     if (length == 0)
     {
-        return __real_open(path, flags, mode);
+        return rxj_open(path, flags, mode);
     }
     char name[8];
     memcpy(name, last, length);
@@ -487,6 +514,10 @@ int __wrap_close(int fd)
     int slot = rxj_dev_slot(fd);
     if (slot < 0)
     {
+        if (fd >= 0 && fd < RXJ_TYPES_MAX)
+        {
+            rxj_types[fd] = 0;
+        }
         return __real_close(fd);
     }
     int handle = rxj_devs[slot] - 1;
@@ -611,6 +642,10 @@ int orx_wasi_fstat(int fd, struct stat *st)
         return 0;
     }
     int rc = fstat(fd, st);
+    if (rc == 0 && (st->st_mode & S_IFMT) == 0 && fd >= 0 && fd < RXJ_TYPES_MAX)
+    {
+        st->st_mode |= rxj_types[fd];  /* a FIFO, a socket, a device: open()'s */
+    }
     if (rc != 0 || (st->st_mode & 07777) != 0)
     {
         return rc;
