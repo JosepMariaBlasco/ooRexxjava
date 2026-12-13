@@ -1,25 +1,19 @@
 # JAVA's own platform files
 
-ooRexx chooses its platform code by directory (`platform/unix`,
-`platform/windows`). This build uses a third, `platform/java`
-(`ORX_PLATFORM_DIR`, set in our patch for the WASI build), which
-`scripts/platform-java.sh` makes in the source tree: a copy of
-`platform/unix`, made again on every build, and then the files of this
-directory in their place, with the same paths from the tree's root
-(`interpreter/platform/java/SysFileSystem.cpp`, say).
+Since 13/12/2026 `JAVA` builds on `platform/unix` (`ORX_PLATFORM_DIR` is
+trunk's default), as Node does: where the hosts differ, unix's code asks
+`platform/hosted` (in ooRexx's trunk since r13881), and `JAVA` answers through
+the host functions of `SysWasmHost.hpp` (`compat/`). What is `JAVA`'s alone
+lives here, with the paths it would have in ooRexx's tree, and `build.sh`
+names it by path:
 
-Its own files today (`docs/platform-java-paths-design.md`; `SysJavaHost.hpp`,
-the host's facts, unused since 8/12/2026, was removed on 12/12/2026):
+- `rexxapi/common/platform/java/SysHostConnection.cpp`, `.hpp`: the Rexx API
+  server shared between processes over the host's connections, and the
+  `HostApiDaemon` that `platform/hosted` asks for it
+  (`-DORX_WASM_REXXAPI_SOURCES`).
 
-- `rexxapi/common/platform/java/SysHostConnection.cpp`, `.hpp` (new): the
-  Rexx API server shared between processes over the host's connections, and
-  the `HostApiDaemon` that `platform/hosted` asks for it.
-
-It has no file taken from `platform/unix`: since 8/12/2026 (r13877) what
-differs between hosts is asked by unix's own code of `platform/hosted`
-(in ooRexx's trunk since r13881; until then, oorexxwasm's 0001), and JAVA
-answers there.
-
-A file taken no longer follows trunk's: when the base revision moves,
-compare unix's old and new versions of each file here and carry the
-changes over.
+Until 13/12/2026 `scripts/platform-java.sh` made a `platform/java` beside each
+`platform/unix` of the tree, a copy of unix's with these files added; since
+8/12/2026 (r13877) the copy no longer differed from unix's but for them, so it
+was dropped. This directory is the start of `JAVA`'s part of the series for
+ooRexx's trunk, in oorexxwasm's way (`platform/node`, `platform/emscripten`).

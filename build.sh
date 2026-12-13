@@ -29,10 +29,8 @@ if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   (cd oorexx.tmp && patch -p1 -s < "$HERE/0001-wasi.patch")
   echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
-# the JAVA platform (platform/java, which our patch has CMake use): a mirror of
-# platform/unix, then this repository's own files (platform/java/); every time, so
-# that a change to one of them reaches the tree
-"$HERE/scripts/platform-java.sh" oorexx
+# JAVA builds on platform/unix, which asks platform/hosted where hosts differ (as
+# Node does); JAVA's own files are this repository's platform/java/, by path
 # the Java launcher (Endive 1.3.0, Chicory's successor)
 (cd "$HERE/host" && "$HERE/scripts/mvn22.sh" -q -B clean package -DskipTests)
 JAR=$HERE/host/target/rexxjvm-0.1.jar
@@ -52,10 +50,10 @@ printf '#define ORX_WASM_TOOLCHAIN "wasi-sdk"\n#define ORX_WASM_TOOLCHAIN_VERSIO
   "$(basename "$W" | sed 's/^wasi-sdk-\([0-9]*\).*/\1/')" > orx_wasm_toolchain.h
 CF="-isystem $C -include $C/orx_wasi_compat.h -include $WORK/orx_wasm_toolchain.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/java \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/unix \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
 # JAVA's answers to platform/hosted: on a Windows host, Windows' names and shell
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/java \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/unix \
   -I oorexx/common -I oorexx/interpreter/platform/hosted -c "$C/orx_wasi_hosted.cpp" -o hosted.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
 # with the JDK's own jni.h (the JDK that builds the launcher) and compat/jni's jni_md.h
@@ -67,7 +65,7 @@ JNI_INCLUDE=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/inclu
 BSF_CC=BSF4ooRexx/bsf4oorexx.dev/source_cc/BSF4ooRexx.cc
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 -std=gnu++11 $CF -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DUNIX -DLINUX \
   -Ddlopen=orx_bsf_dlopen -Ddlsym=orx_bsf_dlsym -Ddlerror=orx_bsf_dlerror -w \
-  -I oorexx/api -I oorexx/api/platform/java -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
+  -I oorexx/api -I oorexx/api/platform/unix -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -I "$C/jni" -I "$JNI_INCLUDE" -c "$C/orx_bsf.c" -o bsf-lib.o
 BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "T" && $3 ~ /^Java_/ {printf " -Wl,--export=%s", $3}')
 # -z stack-size: the main thread's C stack, 2 MB (about 26,000 levels of Rexx recursion,
@@ -78,10 +76,9 @@ LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpi
 # --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names);
 # open, read, write, lseek, close too: a Windows device (NUL, CON...) never goes to WASI
 LF="-Wl,--wrap=__wasilibc_find_relpath_alloc -Wl,--wrap=open,--wrap=read,--wrap=write,--wrap=lseek,--wrap=close $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
-# trunk's options for a WebAssembly build: JAVA's platform directory (scripts/platform-java.sh),
-# its API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
+# trunk's options for a WebAssembly build: JAVA's API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
 # calls go to the host: compat/orx_wasi_net.h, orx_wasi_fs.c)
-JAVA_PLATFORM="-DORX_PLATFORM_DIR=platform/java -DORX_WASM_REXXAPI_SOURCES=$WORK/oorexx/rexxapi/common/platform/java/SysHostConnection.cpp -DORX_WASM_SYSTEM_PACKAGES=ON"
+JAVA_PLATFORM="-DORX_PLATFORM_DIR=platform/unix -DORX_WASM_REXXAPI_SOURCES=$HERE/platform/java/rexxapi/common/platform/java/SysHostConnection.cpp -DORX_WASM_SYSTEM_PACKAGES=ON"
 sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-threads.cmake" > toolchain.cmake
 # a fresh tree: configure first without our objects, which need the interpreter's own
 # symbols (RexxCreateInterpreter...) and make CMake's compiler checks fail to link; the
