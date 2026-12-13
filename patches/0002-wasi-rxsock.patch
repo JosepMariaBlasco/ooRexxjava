@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
 Date: Sun, 13 Dec 2026 15:41:15 +0100
-Subject: [PATCH] wasi-rxsock: rxsock's sockets from the host under WASI
+Subject: [PATCH 2/2] wasi-rxsock: rxsock's sockets from the host under WASI
 
 WASI preview 1 has no sockets. Under __wasi__, rxsock.cpp and
 rxsockfn.cpp take their socket calls from a header of the WASI host

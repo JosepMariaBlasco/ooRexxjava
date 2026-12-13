@@ -135,7 +135,7 @@ and accepts 2 in rxsock's stems (`rxsock.cpp`, `__wasi__`); both groups pass.
 A build configured from scratch on r13807 also found `tm_gmtoff` in wasi-libc's
 `struct tm` (`HAVE_TM_GMTOFF`), so `TIME('O')` read it, and our `localtime_r` left
 it at 0: `TIME('O')` was 0 in every zone (caught by `tests/windows/run.ps1`'s
-`TZ=America/New_York`). `compat/orx_wasi_stubs.c` now fills it, as natively.
+`TZ=America/New_York`). `compat/orx_wasi_stubs.c` (now `compat/orx_wasi_libc.c`) fills it, as natively.
 On ooRexx r13843 with test/trunk r13844 (07/12/2026, `suite-jvm-r13843-server.csv`):
 **430 of 440**, 25,930 tests, 0 failures; ooSockets' ten groups, as before. Since this
 revision `PARSE SOURCE` and `.RexxInfo~platform` say **`JAVA`** (they said `WASI`): the
@@ -240,7 +240,7 @@ scripts/saved-build.sh fetch [work-directory]   # default: /home/claude/work
 ```
 
 restores `dist/`, `dist-test/` and the build tree when its `MANIFEST` (the hashes of
-`build.sh`, `build-test.sh`, the patch, the toolchain file, `compat/` and `host/`) matches
+`build.sh`, `build-test.sh`, the patches, `compat/` and `host/`) matches
 the checkout, and fails otherwise; `build.sh` over the same directory is
 then incremental. The build tree holds absolute paths: it is only reusable
 at the directory it was built in. After a build, `scripts/saved-build.sh
@@ -889,10 +889,9 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | The series for ooRexx's trunk (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`), applied by `build.sh` on a fresh export of trunk (r14015, our base; r14009 or later, our minimum, for `wasmsystem.cls`). Worked on as git commits: `scripts/series-repo.sh` makes the repository, `scripts/series-export.sh` writes the series back; `scripts/native-unchanged.py` (oorexxwasm's, with `platform/wasi` and `platform/java` among the port's directories) checks that native builds get the same input. Today `0001-wasi-rxsock.patch`, rxsock's sockets from the host under WASI (until 13/12/2026 `0001-wasi.patch`; the same change). |
+| `patches/` | The series for ooRexx's trunk (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`), applied by `build.sh` on a fresh export of trunk (r14015, our base; r14009 or later, our minimum, for `wasmsystem.cls`). Worked on as git commits: `scripts/series-repo.sh` makes the repository, `scripts/series-export.sh` writes the series back; `scripts/native-unchanged.py` (oorexxwasm's, with `platform/wasi` and `platform/java` among the port's directories) checks that native builds get the same input. Today `0001-wasi-build.patch`, the WASI build in trunk (`cmake/wasi-sdk-p1-threads.cmake`, the toolchain file, which was ours until 13/12/2026; `cmake/wasm-wasi.cmake`; `common/platform/wasi/`, what wasi-libc lacks, which was `compat/`'s): on its own a `rexx.wasm` that imports only WASI and runs in any WASI runtime with threads (wasmtime 40), in UTC, with no commands; and `0002-wasi-rxsock.patch`, rxsock's sockets from the host under WASI (until 13/12/2026 `0001-wasi.patch`, then `0001-wasi-rxsock.patch`; the same change). |
 | `platform/java/` | `JAVA`'s own platform files, with the paths they would have in ooRexx's tree (`SysHostConnection`, the shared Rexx API server). `JAVA` builds on `platform/unix` and `platform/hosted`, as Node does (since 13/12/2026; until then `scripts/platform-java.sh` made a copy of unix's, which since r13877 differed only by these files). |
-| `compat/` | Headers and stubs for what wasi-libc lacks; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
-| `wasi-p1-threads.cmake` | wasi-sdk toolchain file for `wasm32-wasip1-threads`. |
+| `compat/` | What the JVM host adds to trunk's WASI build: `orx_wasi_fs.h` and `orx_wasi_fs.c`, the file system calls done by the launcher (forced include, after trunk's `orx_wasi_compat.h`); `orx_wasi_libc.c`, the initial directory and local time from the launcher (trunk's weak ones are `PWD` as it is and UTC); `orx_wasi_net.c`/`.h`, rxsock's sockets; `orx_wasi_host.c`, the host functions of `SysWasmHost.hpp` (commands, `.RexxInfo~executable`, `~libraryPath`, whether the Java stack is low) over functions the launcher gives the module (import module `rexxjvm`, `host/.../Host.java`); `orx_wasi_embed.cpp`, the embedded mode's side in the module; `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
 | `host/` | The Java launcher (Maven; Endive's WASI, shared memory, and `thread-spawn`; the `embedded` profile builds `rexxj.jar` with the interpreter translated at build time; `FlatMemory`, the linear memory). |

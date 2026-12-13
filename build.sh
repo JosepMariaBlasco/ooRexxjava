@@ -23,12 +23,15 @@ fi
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
 OOREXX_REV=14015
-if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
-  rm -rf oorexx oorexx.tmp
+# the export is marked with its revision and the series it carries: another series is
+# a fresh export, and a fresh build tree (its toolchain file may have changed)
+MARK="$OOREXX_REV $(sha256sum < "$HERE/patches/SHA256SUMS" | cut -c1-16)"
+if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$MARK" ]; then
+  rm -rf oorexx oorexx.tmp build
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   # the series for ooRexx's trunk (patches/, scripts/series-repo.sh), in order
   for p in "$HERE"/patches/[0-9]*.patch; do (cd oorexx.tmp && patch -p1 -s < "$p"); done
-  echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
+  echo "$MARK" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
 # JAVA builds on platform/unix, which asks platform/hosted where hosts differ (as
 # Node does); JAVA's own files are this repository's platform/java/, by path
@@ -37,24 +40,29 @@ fi
 JAR=$HERE/host/target/rexxjvm-0.1.jar
 printf '#!/bin/sh\nexec java -jar %s "$@"\n' "$JAR" > runwasm; chmod +x runwasm
 C=$HERE/compat
-"$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -isystem "$C" -c "$C/orx_wasi_stubs.c" -o stubs.o
+# the WASI build's options for the objects compiled here, as trunk's cmake/wasm-wasi.cmake
+# gives them to its own: what wasi-libc lacks (common/platform/wasi), native exceptions
+# (exnref), wasi-libc's emulations
+WASI=$WORK/oorexx/common/platform/wasi
+EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
+WASI_CF="-isystem $WASI -include $WASI/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
+# the initial directory and local time from the launcher (the weak ones of trunk's
+# orx_wasi_stubs.c are WASI's: PWD as it is, UTC)
+"$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -c "$C/orx_wasi_libc.c" -o stubs.o
 # the host functions of SysWasmHost.hpp over the launcher's imports (commands, paths)
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -c "$C/orx_wasi_host.c" -o host.o
 # file system calls done by the launcher instead of WASI (stat, access, chmod, rename, utimes)
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -D_GNU_SOURCE -c "$C/orx_wasi_fs.c" -o fs.o
 # IPv4 sockets for rxsock through the launcher (orx_wasi_net.h redirects rxsock's calls)
-"$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -D_GNU_SOURCE -isystem "$C" -c "$C/orx_wasi_net.c" -o net.o
-EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
-# the toolchain, for wasmsystem.cls (rxwasmsys.cpp: ORX_WASM_TOOLCHAIN and _VERSION, strings;
-# a header, not -D, so that no quoting has to survive CMake's flags)
-printf '#define ORX_WASM_TOOLCHAIN "wasi-sdk"\n#define ORX_WASM_TOOLCHAIN_VERSION "%s"\n' \
-  "$(basename "$W" | sed 's/^wasi-sdk-\([0-9]*\).*/\1/')" > orx_wasm_toolchain.h
-CF="-isystem $C -include $C/orx_wasi_compat.h -include $WORK/orx_wasm_toolchain.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
+"$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -D_GNU_SOURCE -isystem "$WASI" -isystem "$C" -c "$C/orx_wasi_net.c" -o net.o
+# what CMake adds to trunk's options: compat/ (orx_wasi_net.h, for rxsock) and the
+# launcher's file system calls in every translation unit
+CF="-isystem $C -include $C/orx_wasi_fs.h"
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/unix \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $WASI_CF $CF -I oorexx/api -I oorexx/api/platform/unix \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
 # JAVA's answers to platform/hosted: on a Windows host, Windows' names and shell
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/unix \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $WASI_CF $CF -DORX_WASM -I oorexx/api -I oorexx/api/platform/unix \
   -I oorexx/common -I oorexx/interpreter/platform/hosted -c "$C/orx_wasi_hosted.cpp" -o hosted.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
 # with the JDK's own jni.h (the JDK that builds the launcher) and compat/jni's jni_md.h
@@ -64,32 +72,33 @@ JNI_INCLUDE=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/inclu
 # are orx_bsf.c's (the JVM is the one running the module); its Java_... functions, the
 # native methods of its Java side, are exported (host/.../Natives.java calls them)
 BSF_CC=BSF4ooRexx/bsf4oorexx.dev/source_cc/BSF4ooRexx.cc
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 -std=gnu++11 $CF -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DUNIX -DLINUX \
+"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 -std=gnu++11 $WASI_CF $CF -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DUNIX -DLINUX \
   -Ddlopen=orx_bsf_dlopen -Ddlsym=orx_bsf_dlsym -Ddlerror=orx_bsf_dlerror -w \
   -I oorexx/api -I oorexx/api/platform/unix -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -I "$C/jni" -I "$JNI_INCLUDE" -c "$C/orx_bsf.c" -o bsf-lib.o
 BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "T" && $3 ~ /^Java_/ {printf " -Wl,--export=%s", $3}')
-# -z stack-size: the main thread's C stack, 2 MB (about 26,000 levels of Rexx recursion,
+# -z stack-size: the main thread's C stack, 2 MB (trunk's is 8 MB; the last one counts) (about 26,000 levels of Rexx recursion,
 # natively about 15,000-22,500 with 8 MB): its Rexx levels also nest on wasm-main's Java
 # stack (Run.STACK, 256 MB, ~2.5-3 KB a level), and error 11 must come before it runs out;
 # with 8 MB, ~104,000 levels, it did not always (FORWARD.testGroup, 18/11/2026)
-LF_LIBS="-fwasm-exceptions -lunwind -lwasi-emulated-signal -lwasi-emulated-getpid -lwasi-emulated-process-clocks -lwasi-emulated-mman -Wl,--max-memory=2147483648 -Wl,-z,stack-size=2097152"
+LF_LIBS="-Wl,-z,stack-size=2097152"
 # --wrap: every name libc is given goes through orx_wasi_fs.c (a Windows host's names);
 # open, read, write, lseek, close too: a Windows device (NUL, CON...) never goes to WASI
 LF="-Wl,--wrap=__wasilibc_find_relpath_alloc -Wl,--wrap=open,--wrap=read,--wrap=write,--wrap=lseek,--wrap=close $WORK/stubs.o $WORK/host.o $WORK/fs.o $WORK/net.o $WORK/embed.o $WORK/hosted.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS $LF_LIBS"
 # trunk's options for a WebAssembly build: JAVA's API connection in place of unix's sockets, and rxsock and rxunixsys embedded (their
 # calls go to the host: compat/orx_wasi_net.h, orx_wasi_fs.c)
 JAVA_PLATFORM="-DORX_PLATFORM_DIR=platform/unix -DORX_WASM_REXXAPI_SOURCES=$HERE/platform/java/rexxapi/common/platform/java/SysHostConnection.cpp -DORX_WASM_SYSTEM_PACKAGES=ON"
-sed "s|^\tset(WASI_SDK_PREFIX .*|\tset(WASI_SDK_PREFIX $W)|" "$HERE/wasi-p1-threads.cmake" > toolchain.cmake
+# trunk's toolchain file (cmake/wasi-sdk-p1-threads.cmake), which takes wasi-sdk's directory
+TOOLCHAIN="-DCMAKE_TOOLCHAIN_FILE=$WORK/oorexx/cmake/wasi-sdk-p1-threads.cmake -DWASI_SDK_PREFIX=$W"
 # a fresh tree: configure first without our objects, which need the interpreter's own
 # symbols (RexxCreateInterpreter...) and make CMake's compiler checks fail to link; the
 # checks' results stay in the cache, and the second configure below only adds them
 if [ ! -f build/CMakeCache.txt ]; then
-  cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
+  cmake -S oorexx -B build $TOOLCHAIN -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF_LIBS" \
     -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV" $JAVA_PLATFORM
 fi
-cmake -S oorexx -B build -DCMAKE_TOOLCHAIN_FILE="$WORK/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release \
+cmake -S oorexx -B build $TOOLCHAIN -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_EXE_LINKER_FLAGS="$LF" \
   -DCMAKE_CROSSCOMPILING_EMULATOR="$WORK/runwasm" -DORX_BLD_LVL="$OOREXX_REV" $JAVA_PLATFORM
 # the objects above reach the link through the linker flags, so CMake does not know

@@ -43,9 +43,9 @@ jobs:
         run: |
           git fetch -q --depth 1 origin saved-build
           mkdir -p "$RUNNER_TEMP/saved" && git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/saved"
-          C=' (patches/[0-9][^ ]*\.patch|wasi-p1-threads\.cmake|compat/.*)$'
+          C=' (patches/[0-9][^ ]*\.patch|compat/.*)$'
           grep -E "$C" "$RUNNER_TEMP/saved/MANIFEST" > "$RUNNER_TEMP/saved.c"
-          (git ls-files -- patches wasi-p1-threads.cmake compat \
+          (git ls-files -- patches compat \
              | LC_ALL=C sort | xargs sha256sum) | grep -E "$C" > "$RUNNER_TEMP/now.c"
           diff "$RUNNER_TEMP/saved.c" "$RUNNER_TEMP/now.c" \
             || { echo "::error::the saved build is for other C sources: rebuild and publish it"; exit 1; }

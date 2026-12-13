@@ -1,0 +1,763 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
+Date: Sun, 13 Dec 2026 16:19:33 +0100
+Subject: [PATCH 1/2] wasi-build: the WASI build (wasi-sdk) in trunk
+
+cmake/wasi-sdk-p1-threads.cmake is the toolchain file for
+wasm32-wasip1-threads (wasi-sdk 34's own wasi-sdk-pthread.cmake still
+names wasm32-wasi-threads, which has no sysroot any more and does not
+link).  cmake/wasm-wasi.cmake, included before the configuration checks,
+gives every target what the WASI build needs: the headers of
+common/platform/wasi for what wasi-libc lacks (pwd, grp, netdb, signal,
+spawn, termios, sys/wait, sys/sem, sys/ipc, sys/resource), the forced
+include orx_wasi_compat.h, native exceptions in the standardized
+encoding, wasi-libc's emulated signals, getpid, process clocks and mmap,
+and an 8 MB main stack, as in the Emscripten build; before the options
+given on the command line, so that a host's build can change them.
+
+orx_wasi_stubs.c, in librexx: fork, system and umask, getservbyname and
+getservbyport from /etc/services, and weak answers that a host may
+replace: getppid (1), tzset and tzname (UTC, wasi-libc's only zone), the
+initial directory (PWD, WASI starts every program in "/").  Without
+sockets the API server is used in-process (SysLoopbackConnection).
+.WasmSystem~toolchain says wasi-sdk and its major version.
+
+Such a rexx.wasm imports nothing but WASI and runs in any WASI runtime
+with threads (checked with wasmtime 40: -W threads=y,shared-memory=y,
+exceptions=y -S threads=y; wasmtime 48 no longer has wasi-threads, 36
+has no exnref), finding rexx.img in the current directory or on PATH;
+nothing changes for any other build.
+---
+ CMakeLists.txt                         | 18 +++++
+ cmake/wasi-sdk-p1-threads.cmake        | 54 +++++++++++++++
+ cmake/wasm-wasi.cmake                  | 36 ++++++++++
+ common/platform/wasi/grp.h             | 33 +++++++++
+ common/platform/wasi/netdb.h           | 27 ++++++++
+ common/platform/wasi/orx_wasi_compat.h | 67 ++++++++++++++++++
+ common/platform/wasi/orx_wasi_stubs.c  | 95 ++++++++++++++++++++++++++
+ common/platform/wasi/pwd.h             | 35 ++++++++++
+ common/platform/wasi/signal.h          | 36 ++++++++++
+ common/platform/wasi/spawn.h           | 30 ++++++++
+ common/platform/wasi/sys/ipc.h         | 23 +++++++
+ common/platform/wasi/sys/resource.h    | 39 +++++++++++
+ common/platform/wasi/sys/sem.h         | 35 ++++++++++
+ common/platform/wasi/sys/wait.h        | 31 +++++++++
+ common/platform/wasi/termios.h         | 34 +++++++++
+ 15 files changed, 593 insertions(+)
+ create mode 100644 cmake/wasi-sdk-p1-threads.cmake
+ create mode 100644 cmake/wasm-wasi.cmake
+ create mode 100644 common/platform/wasi/grp.h
+ create mode 100644 common/platform/wasi/netdb.h
+ create mode 100644 common/platform/wasi/orx_wasi_compat.h
+ create mode 100644 common/platform/wasi/orx_wasi_stubs.c
+ create mode 100644 common/platform/wasi/pwd.h
+ create mode 100644 common/platform/wasi/signal.h
+ create mode 100644 common/platform/wasi/spawn.h
+ create mode 100644 common/platform/wasi/sys/ipc.h
+ create mode 100644 common/platform/wasi/sys/resource.h
+ create mode 100644 common/platform/wasi/sys/sem.h
+ create mode 100644 common/platform/wasi/sys/wait.h
+ create mode 100644 common/platform/wasi/termios.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8d6a9af..c0461e4 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -209,6 +209,8 @@ if (EMSCRIPTEN OR CMAKE_SYSTEM_NAME STREQUAL "WASI")
+ endif ()
+ if (CMAKE_SYSTEM_NAME STREQUAL "WASI")
+    set (ORX_WASI TRUE)
++   # the WASI build's options, before the configuration checks
++   include(cmake/wasm-wasi.cmake)
+ endif ()
+ # Set the platform subdirectory name
+ if (WIN32)
+@@ -735,6 +737,10 @@ elseif (ORX_WASM AND DEFINED ORX_WASM_REXXAPI_SOURCES)
+    # a WebAssembly build may give its own (a host without sockets has no
+    # use for SysCSStream.cpp and may not compile it)
+    set (platform_rexxapi_sources ${ORX_WASM_REXXAPI_SOURCES})
++elseif (ORX_WASI)
++   # WASI preview 1 has no sockets: the API server is used in-process
++   # (SysLoopbackConnection), unless the host has a daemon (orxWasmApiDaemon)
++   set (platform_rexxapi_sources)
+ else ()
+    set (platform_rexxapi_sources
+             ${build_rexxapi_common_platform_dir}/SysCSStream.cpp)
+@@ -1293,6 +1299,18 @@ add_custom_target(rexx_img ALL DEPENDS ${ORX_IMAGE_OUTPUT_LOCATION}/rexx.img)
+ if (EMSCRIPTEN)
+   # the Emscripten build: sources, options, link flags
+   include(cmake/wasm-emscripten.cmake)
++elseif (ORX_WASI)
++  # what WASI preview 1 lacks (orx_wasi_compat.h), in librexx
++  target_sources(rexx PRIVATE ${build_common_dir}/platform/wasi/orx_wasi_stubs.c)
++  # .WasmSystem~toolchain and ~toolchainVersion (rxwasmsys.cpp): wasi-sdk and
++  # its major version, from the first line of its VERSION file ("34.0")
++  set (ORX_WASI_SDK_VERSION "")
++  if (EXISTS ${WASI_SDK_PREFIX}/VERSION)
++    file (STRINGS ${WASI_SDK_PREFIX}/VERSION ORX_WASI_SDK_VERSION LIMIT_COUNT 1)
++    string (REGEX REPLACE "^([0-9]+).*" "\\1" ORX_WASI_SDK_VERSION "${ORX_WASI_SDK_VERSION}")
++  endif ()
++  set_property(SOURCE ${build_extensions_dir}/platform/wasm/rxwasmsys/rxwasmsys.cpp APPEND PROPERTY
++               COMPILE_DEFINITIONS ORX_WASM_TOOLCHAIN="wasi-sdk" ORX_WASM_TOOLCHAIN_VERSION="${ORX_WASI_SDK_VERSION}")
+ endif ()
+ install(PROGRAMS ${ORX_IMAGE_OUTPUT_LOCATION}/rexx.img COMPONENT Core DESTINATION ${INSTALL_LIB_DIR} PERMISSIONS OWNER_EXECUTE GROUP_EXECUTE WORLD_EXECUTE OWNER_WRITE OWNER_READ GROUP_READ WORLD_READ)
+ 
+diff --git a/cmake/wasi-sdk-p1-threads.cmake b/cmake/wasi-sdk-p1-threads.cmake
+new file mode 100644
+index 0000000..665c2dd
+--- /dev/null
++++ b/cmake/wasi-sdk-p1-threads.cmake
+@@ -0,0 +1,54 @@
++# CMake toolchain file for the WASI build (wasm32-wasip1-threads, wasi-sdk):
++#
++#   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/wasi-sdk-p1-threads.cmake
++#         -DWASI_SDK_PREFIX=/path/to/wasi-sdk-NN.0-x86_64-linux
++#
++# (or WASI_SDK_PATH in the environment).  wasi-sdk's own share/cmake/
++# wasi-sdk-pthread.cmake, as of wasi-sdk 34, still names the old target
++# wasm32-wasi-threads, which has no sysroot any more: nothing links with it.
++# This is that file with the current target name.  The options of the build
++# itself are in wasm-wasi.cmake.
++
++set(CMAKE_SYSTEM_NAME WASI)
++set(CMAKE_SYSTEM_VERSION 1)
++set(CMAKE_SYSTEM_PROCESSOR wasm32)
++set(triple wasm32-wasip1-threads)
++set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -pthread")
++set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread")
++# wasi-threads requires --import-memory.
++# wasi requires --export-memory.
++# (--export-memory is implicit unless --import-memory is given)
++set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--import-memory")
++set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--export-memory")
++set(CMAKE_EXECUTABLE_SUFFIX .wasm)
++
++if(WIN32)
++	set(WASI_HOST_EXE_SUFFIX ".exe")
++else()
++	set(WASI_HOST_EXE_SUFFIX "")
++endif()
++
++if(NOT WASI_SDK_PREFIX AND DEFINED ENV{WASI_SDK_PATH})
++	set(WASI_SDK_PREFIX $ENV{WASI_SDK_PATH})
++endif()
++if(NOT WASI_SDK_PREFIX)
++	message(FATAL_ERROR "the WASI build needs wasi-sdk: -DWASI_SDK_PREFIX=dir (or WASI_SDK_PATH)")
++endif()
++# the configuration checks' projects read this file again
++list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES WASI_SDK_PREFIX)
++
++set(CMAKE_C_COMPILER ${WASI_SDK_PREFIX}/bin/clang${WASI_HOST_EXE_SUFFIX})
++set(CMAKE_CXX_COMPILER ${WASI_SDK_PREFIX}/bin/clang++${WASI_HOST_EXE_SUFFIX})
++set(CMAKE_ASM_COMPILER ${WASI_SDK_PREFIX}/bin/clang${WASI_HOST_EXE_SUFFIX})
++set(CMAKE_AR ${WASI_SDK_PREFIX}/bin/llvm-ar${WASI_HOST_EXE_SUFFIX})
++set(CMAKE_RANLIB ${WASI_SDK_PREFIX}/bin/llvm-ranlib${WASI_HOST_EXE_SUFFIX})
++set(CMAKE_C_COMPILER_TARGET ${triple})
++set(CMAKE_CXX_COMPILER_TARGET ${triple})
++set(CMAKE_ASM_COMPILER_TARGET ${triple})
++
++# Don't look in the sysroot for executables to run during the build
++set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
++# Only look in the sysroot (not in the host paths) for the rest
++set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
++set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
++set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+diff --git a/cmake/wasm-wasi.cmake b/cmake/wasm-wasi.cmake
+new file mode 100644
+index 0000000..6dabd52
+--- /dev/null
++++ b/cmake/wasm-wasi.cmake
+@@ -0,0 +1,36 @@
++# The WASI build (wasm32-wasip1-threads, wasi-sdk: see wasi-sdk-p1-threads.cmake):
++# the compile and link options of every target.  Included by CMakeLists.txt
++# before the configuration checks, which must see them too (the headers of
++# common/platform/wasi, the emulated libraries).  They go before the options
++# given on the command line, so that a host's build can change them (a
++# smaller stack, say: the last -z stack-size counts).
++#
++# A WASI build runs in any WASI runtime as it is; a runtime that gives more
++# (commands, local time, file names of its own system) defines the weak
++# functions of SysWasmHost.hpp and orx_wasi_stubs.c and links them in.
++
++set(ORX_WASI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/wasi)
++
++# wasi-libc's emulations of what WASI preview 1 lacks: signal() for the
++# signals the program raises itself, getpid(), the process clocks, mmap()
++set(ORX_WASI_EMULATED SIGNAL GETPID PROCESS_CLOCKS MMAN)
++set(ORX_WASI_DEFINES "")
++set(ORX_WASI_LIBRARIES "")
++foreach(e ${ORX_WASI_EMULATED})
++  string(TOLOWER ${e} l)
++  string(REPLACE "_" "-" l ${l})
++  string(APPEND ORX_WASI_DEFINES " -D_WASI_EMULATED_${e}")
++  string(APPEND ORX_WASI_LIBRARIES " -lwasi-emulated-${l}")
++endforeach()
++
++# the system headers wasi-libc lacks (common/platform/wasi), and what every
++# translation unit needs (orx_wasi_compat.h); native WebAssembly exceptions,
++# the standardized encoding (exnref), as in the Emscripten build: ooRexx
++# raises its conditions as C++ exceptions
++set(ORX_WASI_COMPILE_FLAGS "-isystem ${ORX_WASI_DIR} -include ${ORX_WASI_DIR}/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false${ORX_WASI_DEFINES}")
++set(CMAKE_C_FLAGS "${ORX_WASI_COMPILE_FLAGS} ${CMAKE_C_FLAGS}")
++set(CMAKE_CXX_FLAGS "${ORX_WASI_COMPILE_FLAGS} ${CMAKE_CXX_FLAGS}")
++
++# exceptions need libunwind; memory may grow to 2 GB; the main thread's C
++# stack is 8 MB, as in the Emscripten build (wasm-ld's default is 64 KB)
++set(CMAKE_EXE_LINKER_FLAGS "-fwasm-exceptions -lunwind${ORX_WASI_LIBRARIES} -Wl,--max-memory=2147483648 -Wl,-z,stack-size=8388608 ${CMAKE_EXE_LINKER_FLAGS}")
+diff --git a/common/platform/wasi/grp.h b/common/platform/wasi/grp.h
+new file mode 100644
+index 0000000..f83b40e
+--- /dev/null
++++ b/common/platform/wasi/grp.h
+@@ -0,0 +1,33 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: wasi-libc has no group database. One group: the
++   process's (gid 0, as getgid() in orx_wasi_compat.h), with no members. */
++#ifndef ORX_WASI_GRP_H
++#define ORX_WASI_GRP_H
++#include <sys/types.h>
++#include <string.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++struct group { char *gr_name; char *gr_passwd; gid_t gr_gid; char **gr_mem; };
++static inline struct group *orx_wasi_group(void)
++{
++    static char *none[] = { 0 };
++    static struct group g;
++    g.gr_name = (char *)"wasi"; g.gr_passwd = (char *)"x"; g.gr_gid = 0; g.gr_mem = none;
++    return &g;
++}
++static inline struct group *getgrgid(gid_t gid) { return gid == 0 ? orx_wasi_group() : 0; }
++static inline struct group *getgrnam(const char *name) { struct group *g = orx_wasi_group(); return (name != 0 && strcmp(name, g->gr_name) == 0) ? g : 0; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/netdb.h b/common/platform/wasi/netdb.h
+new file mode 100644
+index 0000000..793252d
+--- /dev/null
++++ b/common/platform/wasi/netdb.h
+@@ -0,0 +1,27 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no name resolution in WASI preview 1. */
++#ifndef ORX_WASI_NETDB_H
++#define ORX_WASI_NETDB_H
++#ifdef __cplusplus
++extern "C" {
++#endif
++struct hostent { char *h_name; char **h_aliases; int h_addrtype; int h_length; char **h_addr_list; };
++#define h_addr h_addr_list[0]
++static inline struct hostent *gethostbyname(const char *n) { (void)n; return 0; }
++struct servent { char *s_name; char **s_aliases; int s_port; char *s_proto; };
++/* orx_wasi_stubs.c: from /etc/services, if the file system has one */
++struct servent *getservbyname(const char *name, const char *proto);
++struct servent *getservbyport(int port, const char *proto);
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/orx_wasi_compat.h b/common/platform/wasi/orx_wasi_compat.h
+new file mode 100644
+index 0000000..c553ade
+--- /dev/null
++++ b/common/platform/wasi/orx_wasi_compat.h
+@@ -0,0 +1,67 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility, included in every translation unit of the WASI build
++   (-include, cmake/wasm-wasi.cmake): what WASI preview 1 and wasi-libc lack
++   and ooRexx's Unix code uses.  The other headers of this directory stand in
++   for the system headers that wasi-libc does not have, or has in part. */
++#ifndef ORX_WASI_COMPAT_H
++#define ORX_WASI_COMPAT_H
++#include <sys/types.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* one user and one group: the process's */
++static inline uid_t getuid(void) { return 0; }
++static inline uid_t geteuid(void) { return 0; }
++static inline gid_t getgid(void) { return 0; }
++static inline gid_t getegid(void) { return 0; }
++/* orx_wasi_stubs.c: 1, unless the host gives the real one (a strong
++   definition); the shared Rexx API server keys sessions by process id */
++pid_t getppid(void);
++/* no process tree, no priorities, no fork in WASI preview 1 */
++static inline pid_t getpgid(pid_t p) { (void)p; return 1; }
++#define PRIO_PROCESS 0
++#define PRIO_PGRP 1
++#define PRIO_USER 2
++static inline int getpriority(int w, unsigned int who) { (void)w; (void)who; return 0; }
++static inline int setpriority(int w, unsigned int who, int p) { (void)w; (void)who; (void)p; return -1; }
++pid_t fork(void);
++/* no sessions, users or groups to change, signals to send, owners or roots
++   in WASI preview 1 (rxunixsys calls them): they fail as unsupported */
++#include <errno.h>
++static inline pid_t getpgrp(void) { return 1; }
++static inline pid_t getsid(pid_t p) { (void)p; return 1; }
++static inline pid_t setsid(void) { errno = ENOSYS; return -1; }
++static inline int setpgid(pid_t p, pid_t g) { (void)p; (void)g; errno = ENOSYS; return -1; }
++static inline pid_t setpgrp(void) { errno = ENOSYS; return -1; }
++static inline int setuid(uid_t u) { (void)u; errno = ENOSYS; return -1; }
++static inline int seteuid(uid_t u) { (void)u; errno = ENOSYS; return -1; }
++static inline int setgid(gid_t g) { (void)g; errno = ENOSYS; return -1; }
++static inline int setegid(gid_t g) { (void)g; errno = ENOSYS; return -1; }
++static inline int setgroups(size_t n, const gid_t *l) { (void)n; (void)l; errno = ENOSYS; return -1; }
++static inline int kill(pid_t p, int s) { (void)p; (void)s; errno = ENOSYS; return -1; }
++static inline int chown(const char *f, uid_t u, gid_t g) { (void)f; (void)u; (void)g; errno = ENOSYS; return -1; }
++static inline int lchown(const char *f, uid_t u, gid_t g) { (void)f; (void)u; (void)g; errno = ENOSYS; return -1; }
++static inline int chroot(const char *d) { (void)d; errno = ENOSYS; return -1; }
++/* orx_wasi_stubs.c: umask only remembered (no permission bits are applied at
++   creation); tzset and tzname for UTC, wasi-libc's only zone, unless the host
++   gives local time (strong definitions, with localtime and mktime) */
++mode_t umask(mode_t m);
++void tzset(void);
++extern char *tzname[2];
++#ifdef __cplusplus
++}
++/* libc++ declares std::abs(long) and std::exception_ptr only in these */
++#include <cstdlib>
++#include <cmath>
++#include <exception>
++#endif
++#endif
+diff --git a/common/platform/wasi/orx_wasi_stubs.c b/common/platform/wasi/orx_wasi_stubs.c
+new file mode 100644
+index 0000000..7bc897c
+--- /dev/null
++++ b/common/platform/wasi/orx_wasi_stubs.c
+@@ -0,0 +1,95 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: the functions of orx_wasi_compat.h that are not inline.
++   The weak ones are this build's answer when the host has none; a host that
++   has one defines it (strong), and the linker takes the host's. */
++#include <errno.h>
++#include <stddef.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++
++/* no processes in WASI preview 1 */
++pid_t fork(void) { errno = ENOSYS; return -1; }
++
++/* no shell in WASI preview 1 */
++int system(const char *command) { if (command == NULL) return 0; errno = ENOSYS; return -1; }
++
++/* umask: remembered only, WASI applies no permission bits at creation */
++static mode_t orx_wasi_umask = 022;
++mode_t umask(mode_t m) { mode_t old = orx_wasi_umask; orx_wasi_umask = m & 0777; return old; }
++
++/* WASI starts every program in "/": start it where the host says it was run,
++   PWD if it is absolute.  A host whose names are not WASI's defines its own. */
++#include <stdlib.h>
++#include <unistd.h>
++__attribute__((weak)) void orx_wasi_initial_directory(void)
++{
++    const char *pwd = getenv("PWD");
++    if (pwd != NULL && pwd[0] == '/') (void)chdir(pwd);
++}
++__attribute__((constructor)) static void orx_wasi_start_directory(void) { orx_wasi_initial_directory(); }
++
++/* no parent process that WASI knows of */
++__attribute__((weak)) pid_t getppid(void) { return 1; }
++
++/* wasi-libc has no time zones (its localtime() is gmtime()): UTC */
++static char orx_wasi_utc[] = "UTC";
++__attribute__((weak)) char *tzname[2] = { orx_wasi_utc, orx_wasi_utc };
++__attribute__((weak)) void tzset(void) { }
++
++/* getservbyname/getservbyport (netdb.h here) from /etc/services: lines of
++   "name port/proto aliases... # comment"; the port in network byte order */
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <netdb.h>
++static struct servent *orx_wasi_service(const char *name, int port, const char *proto)
++{
++    static struct servent se;
++    static char line[512], *aliases[16];
++    FILE *f = fopen("/etc/services", "r");
++    if (f == NULL) return NULL;
++    while (fgets(line, sizeof(line), f) != NULL)
++    {
++        char *hash = strchr(line, '#');
++        if (hash != NULL) *hash = '\0';
++        char *save = NULL;
++        char *n = strtok_r(line, " \t\r\n", &save);
++        char *pp = strtok_r(NULL, " \t\r\n", &save);
++        if (n == NULL || pp == NULL) continue;
++        char *slash = strchr(pp, '/');
++        if (slash == NULL) continue;
++        *slash = '\0';
++        int p = atoi(pp);
++        char *pr = slash + 1;
++        if (proto != NULL && strcmp(proto, pr) != 0) continue;
++        int na = 0, match = name == NULL ? p == port : strcmp(n, name) == 0;
++        char *a;
++        while ((a = strtok_r(NULL, " \t\r\n", &save)) != NULL && na < 15)
++        {
++            aliases[na++] = a;
++            if (name != NULL && strcmp(a, name) == 0) match = 1;
++        }
++        aliases[na] = NULL;
++        if (!match) continue;
++        fclose(f);
++        se.s_name = n; se.s_aliases = aliases; se.s_proto = pr;
++        se.s_port = (int)(((p & 0xff) << 8) | ((p >> 8) & 0xff));   /* htons */
++        return &se;
++    }
++    fclose(f);
++    return NULL;
++}
++struct servent *getservbyname(const char *name, const char *proto) { return name == NULL ? NULL : orx_wasi_service(name, 0, proto); }
++struct servent *getservbyport(int port, const char *proto)
++{
++    return orx_wasi_service(NULL, ((port & 0xff) << 8) | ((port >> 8) & 0xff), proto);
++}
+diff --git a/common/platform/wasi/pwd.h b/common/platform/wasi/pwd.h
+new file mode 100644
+index 0000000..253f5d7
+--- /dev/null
++++ b/common/platform/wasi/pwd.h
+@@ -0,0 +1,35 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: wasi-libc has no passwd database. One user: the process's, from the environment. */
++#ifndef ORX_WASI_PWD_H
++#define ORX_WASI_PWD_H
++#include <sys/types.h>
++#include <stdlib.h>
++#include <string.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++struct passwd { char *pw_name; char *pw_passwd; uid_t pw_uid; gid_t pw_gid; char *pw_gecos; char *pw_dir; char *pw_shell; };
++static inline struct passwd *orx_wasi_user(void)
++{
++    static struct passwd p;
++    const char *u = getenv("USER"); const char *h = getenv("HOME");
++    p.pw_name = (char *)(u != NULL ? u : "wasi");
++    p.pw_passwd = (char *)"x"; p.pw_uid = 0; p.pw_gid = 0; p.pw_gecos = p.pw_name;
++    p.pw_dir = (char *)(h != NULL ? h : "/"); p.pw_shell = (char *)"/bin/sh";
++    return &p;
++}
++static inline struct passwd *getpwuid(uid_t uid) { (void)uid; return orx_wasi_user(); }
++static inline struct passwd *getpwnam(const char *name) { struct passwd *p = orx_wasi_user(); return (name != NULL && strcmp(name, p->pw_name) == 0) ? p : NULL; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/signal.h b/common/platform/wasi/signal.h
+new file mode 100644
+index 0000000..729bc47
+--- /dev/null
++++ b/common/platform/wasi/signal.h
+@@ -0,0 +1,36 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: wasi-libc has signal() (emulated: only what the program raises
++   itself) but no sigaction(). Enough of it for ooRexx's Unix code to compile as it is:
++   the handler is set with signal(), and no handler is reported as set before. The
++   host's signals, if it has any, come through orxWasmStartSignals() (SysWasmHost.hpp). */
++#ifndef ORX_WASI_SIGNAL_H
++#define ORX_WASI_SIGNAL_H
++#include_next <signal.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++#ifndef SA_RESTART
++#define SA_RESTART 0x10000000
++#endif
++struct sigaction { void (*sa_handler)(int); sigset_t sa_mask; int sa_flags; };
++static inline int orx_wasi_sigfillset(sigset_t *set) { (void)set; return 0; }
++#define sigfillset(s) orx_wasi_sigfillset(s)
++static inline int sigaction(int sig, const struct sigaction *act, struct sigaction *old)
++{
++    if (old != 0) { old->sa_handler = 0; old->sa_flags = 0; }
++    if (act != 0) { return signal(sig, act->sa_handler) == SIG_ERR ? -1 : 0; }
++    return 0;
++}
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/spawn.h b/common/platform/wasi/spawn.h
+new file mode 100644
+index 0000000..6d971a1
+--- /dev/null
++++ b/common/platform/wasi/spawn.h
+@@ -0,0 +1,30 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no processes. Every posix_spawn* fails with ENOSYS. */
++#ifndef ORX_WASI_SPAWN_H
++#define ORX_WASI_SPAWN_H
++#include <sys/types.h>
++#include <errno.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++typedef struct { int dummy; } posix_spawn_file_actions_t;
++typedef struct { int dummy; } posix_spawnattr_t;
++static inline int posix_spawn_file_actions_init(posix_spawn_file_actions_t *a) { (void)a; return 0; }
++static inline int posix_spawn_file_actions_destroy(posix_spawn_file_actions_t *a) { (void)a; return 0; }
++static inline int posix_spawn_file_actions_adddup2(posix_spawn_file_actions_t *a, int f, int t) { (void)a; (void)f; (void)t; return 0; }
++static inline int posix_spawn_file_actions_addclose(posix_spawn_file_actions_t *a, int f) { (void)a; (void)f; return 0; }
++static inline int posix_spawnp(pid_t *p, const char *f, const posix_spawn_file_actions_t *a, const posix_spawnattr_t *t, char *const argv[], char *const envp[]) { (void)p; (void)f; (void)a; (void)t; (void)argv; (void)envp; return ENOSYS; }
++static inline int posix_spawn(pid_t *p, const char *f, const posix_spawn_file_actions_t *a, const posix_spawnattr_t *t, char *const argv[], char *const envp[]) { (void)p; (void)f; (void)a; (void)t; (void)argv; (void)envp; return ENOSYS; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/sys/ipc.h b/common/platform/wasi/sys/ipc.h
+new file mode 100644
+index 0000000..4f64c81
+--- /dev/null
++++ b/common/platform/wasi/sys/ipc.h
+@@ -0,0 +1,23 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no System V IPC. */
++#ifndef ORX_WASI_SYS_IPC_H
++#define ORX_WASI_SYS_IPC_H
++#include <sys/types.h>
++typedef int key_t;
++#define IPC_CREAT 01000
++#define IPC_EXCL 02000
++#define IPC_NOWAIT 04000
++#define IPC_PRIVATE ((key_t)0)
++#define IPC_RMID 0
++#define IPC_SET 1
++#define IPC_STAT 2
++#endif
+diff --git a/common/platform/wasi/sys/resource.h b/common/platform/wasi/sys/resource.h
+new file mode 100644
+index 0000000..5f34a87
+--- /dev/null
++++ b/common/platform/wasi/sys/resource.h
+@@ -0,0 +1,39 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: wasi-libc's struct rusage has only the CPU times. One with the
++   fields ooRexx's Unix code reads (SysRexxUtil.cpp), the rest zero. */
++#ifndef ORX_WASI_SYS_RESOURCE_H
++#define ORX_WASI_SYS_RESOURCE_H
++#include_next <sys/resource.h>
++#include <string.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++struct orx_wasi_rusage
++{
++    struct timeval ru_utime, ru_stime;
++    long ru_maxrss, ru_ixrss, ru_idrss, ru_isrss, ru_minflt, ru_majflt, ru_nswap, ru_inblock,
++         ru_oublock, ru_msgsnd, ru_msgrcv, ru_nsignals, ru_nvcsw, ru_nivcsw;
++};
++static inline int orx_wasi_getrusage(int who, struct orx_wasi_rusage *usage)
++{
++    struct rusage times;
++    int rc = getrusage(who, &times);
++    memset(usage, 0, sizeof(*usage));
++    if (rc == 0) { usage->ru_utime = times.ru_utime; usage->ru_stime = times.ru_stime; }
++    return rc;
++}
++#define rusage orx_wasi_rusage
++#define getrusage(who, usage) orx_wasi_getrusage(who, usage)
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/sys/sem.h b/common/platform/wasi/sys/sem.h
+new file mode 100644
+index 0000000..15e5751
+--- /dev/null
++++ b/common/platform/wasi/sys/sem.h
+@@ -0,0 +1,35 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no System V semaphores; every call fails with ENOSYS. */
++#ifndef ORX_WASI_SYS_SEM_H
++#define ORX_WASI_SYS_SEM_H
++#include <sys/ipc.h>
++#include <errno.h>
++#include <stddef.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++#define GETVAL 12
++#define SETVAL 16
++#define GETPID 11
++#define GETNCNT 14
++#define GETZCNT 15
++#define SETALL 17
++#define GETALL 13
++#define SEM_UNDO 0x1000
++struct sembuf { unsigned short sem_num; short sem_op; short sem_flg; };
++static inline int semget(key_t k, int n, int f) { (void)k; (void)n; (void)f; errno = ENOSYS; return -1; }
++static inline int semop(int id, struct sembuf *s, size_t n) { (void)id; (void)s; (void)n; errno = ENOSYS; return -1; }
++static inline int semctl(int id, int n, int cmd, ...) { (void)id; (void)n; (void)cmd; errno = ENOSYS; return -1; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/sys/wait.h b/common/platform/wasi/sys/wait.h
+new file mode 100644
+index 0000000..81ad5eb
+--- /dev/null
++++ b/common/platform/wasi/sys/wait.h
+@@ -0,0 +1,31 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no child processes in WASI preview 1. */
++#ifndef ORX_WASI_SYS_WAIT_H
++#define ORX_WASI_SYS_WAIT_H
++#include <sys/types.h>
++#include <errno.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++#define WNOHANG 1
++#define WUNTRACED 2
++#define WEXITSTATUS(s) (((s) & 0xff00) >> 8)
++#define WTERMSIG(s) ((s) & 0x7f)
++#define WIFEXITED(s) (!WTERMSIG(s))
++#define WIFSIGNALED(s) (((s) & 0xffff) - 1U < 0xffu)
++#define WIFSTOPPED(s) 0
++static inline pid_t waitpid(pid_t p, int *st, int o) { (void)p; (void)st; (void)o; errno = ECHILD; return -1; }
++static inline pid_t wait(int *st) { (void)st; errno = ECHILD; return -1; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/common/platform/wasi/termios.h b/common/platform/wasi/termios.h
+new file mode 100644
+index 0000000..fe08d0d
+--- /dev/null
++++ b/common/platform/wasi/termios.h
+@@ -0,0 +1,34 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* WASI compatibility: no terminal control. tcgetattr/tcsetattr fail with ENOTTY. */
++#ifndef ORX_WASI_TERMIOS_H
++#define ORX_WASI_TERMIOS_H
++#include <errno.h>
++#ifdef __cplusplus
++extern "C" {
++#endif
++typedef unsigned int tcflag_t; typedef unsigned char cc_t; typedef unsigned int speed_t;
++#define NCCS 32
++struct termios { tcflag_t c_iflag, c_oflag, c_cflag, c_lflag; cc_t c_cc[NCCS]; };
++#define ECHO 0000010
++#define ICANON 0000002
++#define ISIG 0000001
++#define VMIN 6
++#define VTIME 5
++#define TCSANOW 0
++#define TCSADRAIN 1
++#define TCSAFLUSH 2
++static inline int tcgetattr(int fd, struct termios *t) { (void)fd; (void)t; errno = ENOTTY; return -1; }
++static inline int tcsetattr(int fd, int a, const struct termios *t) { (void)fd; (void)a; (void)t; errno = ENOTTY; return -1; }
++#ifdef __cplusplus
++}
++#endif
++#endif
