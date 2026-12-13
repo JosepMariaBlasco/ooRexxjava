@@ -855,6 +855,9 @@ finding), so SysFileTree's invalid characters give 123 under JAVA too. Windows
 only failure `TEST_TREE_DIRECTORY` (the AF_UNIX socket, sent to the bugs Claude:
 `oorexx-bugs/2026-12-12-sysfiletree-test-attrib-socket.md` in oorexx-bridges). Linux:
 rexxutil, `File` and `Stream` as on r13991.
+Bug #2224: test/trunk r14004 skips the attributes of a file that ATTRIB cannot read;
+with it SysFileTree passes under JAVA on Windows, 26 of 26 (run 49096339447), and the
+Windows suite runs on test/trunk r14004.
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
