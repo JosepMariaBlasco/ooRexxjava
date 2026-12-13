@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * File system calls that WASI preview 1 cannot express, or that Chicory's WASI gets
- * wrong, for {@code compat/orx_wasi_fs.c} (which says why each one is here): stat and
+ * wrong, for {@code common/platform/java/orx_wasi_fs.c} (which says why each one is here): stat and
  * lstat with mode, owner, group and signed times; access against the file's
  * permissions; chmod; setting the times. Paths are the host's, absolute.
  * Every function returns 0, or one of the error codes below (orx_wasi_fs.c maps them

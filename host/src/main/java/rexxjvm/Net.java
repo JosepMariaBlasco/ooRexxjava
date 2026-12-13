@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * IPv4 sockets for rxsock ({@code compat/orx_wasi_net.c}, which says how): WASI preview 1
+ * IPv4 sockets for rxsock ({@code common/platform/java/orx_wasi_net.c}, which says how): WASI preview 1
  * has none. Every socket is a non-blocking java.nio channel; blocking calls wait on a
  * selector of the socket's own, with the socket's timeout. A stream socket becomes a
  * client (connect) or a server (listen) when it is used; bind only remembers the address

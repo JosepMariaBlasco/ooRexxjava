@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
 Date: Sun, 13 Dec 2026 15:41:15 +0100
-Subject: [PATCH 2/2] wasi-rxsock: rxsock's sockets from the host under WASI
+Subject: [PATCH 2/3] wasi-rxsock: rxsock's sockets from the host under WASI
 
 WASI preview 1 has no sockets. Under __wasi__, rxsock.cpp and
 rxsockfn.cpp take their socket calls from a header of the WASI host
@@ -16,7 +16,7 @@ build.
  2 files changed, 25 insertions(+)
 
 diff --git a/extensions/rxsock/rxsock.cpp b/extensions/rxsock/rxsock.cpp
-index 42af2e7..52caa9b 100644
+index 42af2e7..dda385d 100644
 --- a/extensions/rxsock/rxsock.cpp
 +++ b/extensions/rxsock/rxsock.cpp
 @@ -93,6 +93,12 @@
@@ -25,7 +25,7 @@ index 42af2e7..52caa9b 100644
  
 +#if defined(__wasi__)
 +// WASI preview 1 has no sockets: the calls below are the host's
-+// (oorexxjava's compat/orx_wasi_net.h, on the build's include path)
++// (its orx_wasi_net.h, on the build's include path)
 +#include "orx_wasi_net.h"
 +#endif
 +
@@ -61,7 +61,7 @@ index 42af2e7..52caa9b 100644
      /*---------------------------------------------------------------
       * set port
 diff --git a/extensions/rxsock/rxsockfn.cpp b/extensions/rxsock/rxsockfn.cpp
-index 267e8a0..c8183b5 100644
+index 267e8a0..34e9653 100644
 --- a/extensions/rxsock/rxsockfn.cpp
 +++ b/extensions/rxsock/rxsockfn.cpp
 @@ -105,6 +105,12 @@
@@ -70,7 +70,7 @@ index 267e8a0..c8183b5 100644
  
 +#if defined(__wasi__)
 +// WASI preview 1 has no sockets: the calls below are the host's
-+// (oorexxjava's compat/orx_wasi_net.h, on the build's include path)
++// (its orx_wasi_net.h, on the build's include path)
 +#include "orx_wasi_net.h"
 +#endif
 +

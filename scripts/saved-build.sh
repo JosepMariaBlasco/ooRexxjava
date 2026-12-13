@@ -24,7 +24,7 @@ WORK=${2:-/home/claude/work}
 BRANCH=saved-build
 # what the build is made from: every tracked file it reads, by content
 # host/chicory-reports holds reproductions for Chicory, not build inputs.
-INPUTS="build.sh build-test.sh scripts/mvn22.sh platform patches compat host client launchers :(exclude)host/chicory-reports"
+INPUTS="build.sh build-test.sh scripts/mvn22.sh patches compat host client launchers :(exclude)host/chicory-reports"
 
 manifest() {
   echo "work $WORK"
@@ -69,7 +69,7 @@ fetch)
   tar -C "$WORK" -xzf "$T/oorexxjava-dist.tar.gz"
   tar -C "$WORK" -xzf "$T/oorexxjava-tree.tar.gz"
   # the clone's files are newer than the saved objects (checkout time), and
-  # every object depends on compat/orx_wasi_fs.h: with the same contents
+  # every object depends on patches/: with the same contents
   # (MANIFEST), date them back so that make does not rebuild everything
   (cd "$HERE" && git ls-files -- $INPUTS | xargs touch -d '2000-01-01')
   rm -rf "$T"
