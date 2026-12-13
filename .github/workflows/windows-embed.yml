@@ -1,0 +1,55 @@
+# The embedded mode (rexxjvm.Rexx) on Windows, against rexx.cmd: tests/windows/embed.ps1
+# (tests/windows's programs run both ways and compared, then tests/embed/EmbedTest).
+# A measurement, dispatched by hand. Builds rexxj.jar as windows.yml does, over the
+# saved build's rexx.wasm.
+name: windows-embed
+on:
+  workflow_dispatch:
+    inputs:
+      java:
+        description: Java version
+        default: '25'
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The saved build's dist
+        run: |
+          git fetch -q --depth 1 origin saved-build
+          mkdir -p "$RUNNER_TEMP/saved" && git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/saved"
+          tar -xzf "$RUNNER_TEMP/saved/oorexxjava-dist.tar.gz" dist
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: rexxj.jar
+        run: |
+          (cd host && mvn -q -B clean package -DskipTests -Pembedded -Dwasm.file="$GITHUB_WORKSPACE/dist/rexx.wasm")
+          cp host/target/rexxj.jar dist/
+          cp launchers/windows/*.cmd dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+  embed:
+    needs: jar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: EmbedRun and EmbedTest
+        shell: pwsh
+        run: javac -cp dist\rexxj.jar -d out tests\embed\EmbedTest.java tests\embed\EmbedRun.java
+      - name: tests/windows/embed.ps1
+        shell: pwsh
+        run: tests/windows/embed.ps1 dist out
