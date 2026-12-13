@@ -865,6 +865,19 @@ Bug #2224: test/trunk r14004 skips the attributes of a file that ATTRIB cannot r
 with it SysFileTree passes under JAVA on Windows, 26 of 26 (run 49096339447), and the
 Windows suite runs on test/trunk r14004.
 
+On trunk r14015 (13/12/2026; test/trunk r14013): r14009-r14010 add `wasmsystem.cls`
+(class `WasmSystem`, class methods only: the build's toolchain and target, the host's
+runtime and version; native side `rxwasmsys`, embedded) and have `SysVersion()` ask the
+host first (`orxWasmHostInfo()`, oorexxwasm's change, tried here first on the branch
+`wasmsystem`, run 49113960813). Ours answers in `Host.java` (`host_info`): `SysVersion()`
+says what native says (`Linux 6.x...`, `Windows 10.0.26100`; it said `wasi 0.0.0`);
+`.WasmSystem` says `wasi-sdk 34`, `wasm32-wasip1-threads`, `Endive 1.3.0`, `JAVA` and the
+JVM's version. r14014-r14015: #2225 (hostemu's EXECIO). Linux **430 of 448**, 25,989
+tests (`suite-jvm-r14015-server.csv`): the 18 are ooSockets' (`Revocation` is new).
+Windows **426 of 448** (run 49116143927, `suite-jvm-r14015-windows-java25.csv`): besides
+ooSockets', DateTime (RFE #894), `File`'s fsutil test, `ADDRESS`'s UNC current directory
+(Endive #357) and `SysSleep`; SysFileTree and RexxInfo pass.
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").

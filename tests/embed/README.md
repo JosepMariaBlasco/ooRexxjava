@@ -21,7 +21,7 @@ env -u JAVA_TOOL_OPTIONS java -Xss16m -cp $D/rexxj.jar:out EmbedTest [threads] [
 # from the repository's root (or -Dtest.dir=<this directory>)
 ```
 
-Result (13/12/2026, ooRexx r14000, Java 21; and on Windows, Java 25,
+Result (13/12/2026, ooRexx r14000 and r14015, Java 21; and on Windows, Java 25,
 `windows-embed.yml`): `ALL OK (55 checks)`. Before (07/12/2026, r13843): 53.
 `EmbedRun.java` runs one program in the embedded mode (`tests/windows/embed.ps1`).
 Before (02/11/2026, compiled machine, Java 21, 2 cores): `ALL OK (41
