@@ -1,6 +1,24 @@
-diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsock.cpp
---- oorexx.ref/extensions/rxsock/rxsock.cpp
-+++ oorexx/extensions/rxsock/rxsock.cpp
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
+Date: Sun, 13 Dec 2026 15:41:15 +0100
+Subject: [PATCH] wasi-rxsock: rxsock's sockets from the host under WASI
+
+WASI preview 1 has no sockets. Under __wasi__, rxsock.cpp and
+rxsockfn.cpp take their socket calls from a header of the WASI host
+(orx_wasi_net.h, on the build's include path), which gives them over
+the host's own connections; and an address family read from or
+written to a stem keeps AF_INET's native number, 2 (wasi-libc's is 1,
+which socket.cls reads as AF_LOCAL). Nothing changes for any other
+build.
+---
+ extensions/rxsock/rxsock.cpp   | 19 +++++++++++++++++++
+ extensions/rxsock/rxsockfn.cpp |  6 ++++++
+ 2 files changed, 25 insertions(+)
+
+diff --git a/extensions/rxsock/rxsock.cpp b/extensions/rxsock/rxsock.cpp
+index 42af2e7..52caa9b 100644
+--- a/extensions/rxsock/rxsock.cpp
++++ b/extensions/rxsock/rxsock.cpp
 @@ -93,6 +93,12 @@
   *------------------------------------------------------------------*/
  #include "rxsock.h"
@@ -14,7 +32,7 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
  /*-/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\-*/
  /*-\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/-*/
  
-@@ -293,6 +299,14 @@
+@@ -293,6 +299,14 @@ void stemToSockAddr(RexxCallContext *context, StemManager &stem, sockaddr_in *pS
      else
      {
          pSockAddr->sin_family = (short) strtol(pszFamily,NULL,10);
@@ -29,7 +47,7 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
      }
  
      /*---------------------------------------------------------------
-@@ -339,7 +353,12 @@
+@@ -339,7 +353,12 @@ void sockAddrToStem(RexxCallContext *context, sockaddr_in *pSockAddr, StemManage
      /*---------------------------------------------------------------
       * set family
       *---------------------------------------------------------------*/
@@ -42,9 +60,10 @@ diff -ruN oorexx.ref/extensions/rxsock/rxsock.cpp oorexx/extensions/rxsock/rxsoc
  
      /*---------------------------------------------------------------
       * set port
-diff -ruN oorexx.ref/extensions/rxsock/rxsockfn.cpp oorexx/extensions/rxsock/rxsockfn.cpp
---- oorexx.ref/extensions/rxsock/rxsockfn.cpp
-+++ oorexx/extensions/rxsock/rxsockfn.cpp
+diff --git a/extensions/rxsock/rxsockfn.cpp b/extensions/rxsock/rxsockfn.cpp
+index 267e8a0..c8183b5 100644
+--- a/extensions/rxsock/rxsockfn.cpp
++++ b/extensions/rxsock/rxsockfn.cpp
 @@ -105,6 +105,12 @@
   *------------------------------------------------------------------*/
  #include "rxsock.h"

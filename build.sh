@@ -26,7 +26,8 @@ OOREXX_REV=14015
 if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   rm -rf oorexx oorexx.tmp
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
-  (cd oorexx.tmp && patch -p1 -s < "$HERE/0001-wasi.patch")
+  # the series for ooRexx's trunk (patches/, scripts/series-repo.sh), in order
+  for p in "$HERE"/patches/[0-9]*.patch; do (cd oorexx.tmp && patch -p1 -s < "$p"); done
   echo "$OOREXX_REV" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
 # JAVA builds on platform/unix, which asks platform/hosted where hosts differ (as
