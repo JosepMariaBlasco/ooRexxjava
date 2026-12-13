@@ -66,7 +66,77 @@ final class Host {
             new HostFunction("rexxjvm", "library_directory", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
                                               libraryDirectory()) }),
-            new HostFunction("rexxjvm", "signal_wait", i32, i32, (inst, a) -> new long[] { signalWait((int) a[0]) }));
+            new HostFunction("rexxjvm", "signal_wait", i32, i32, (inst, a) -> new long[] { signalWait((int) a[0]) }),
+            new HostFunction("rexxjvm", "host_info", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { put(inst.memory(), (int) a[1], (int) a[2],
+                                              hostInfo(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8))) }));
+    }
+
+    /*
+     * orxWasmHostInfo() (SysWasmHost.hpp: SysVersion() and wasmsystem.cls); null: no answer.
+     *   sysversion      what native ooRexx's SysVersion() says on the JVM's system:
+     *                   Windows' "Windows major.minor.build" (RtlGetVersion; Java's
+     *                   os.version has no build: cmd's VER, once), else uname's system
+     *                   and release (Linux: os.version is uname -r; others: uname -sr)
+     *   runtime         "Endive"; runtimeversion its version (its jar's pom.properties)
+     *   hostversion     the JVM's (java.version): PARSE SOURCE says JAVA
+     * put() answers 0 for an empty answer too: the interpreter then says uname()'s.
+     */
+    static String hostInfo(String key) {
+        switch (key) {
+            case "sysversion": return SysVersion.VALUE;
+            case "runtime": return "Endive";
+            case "runtimeversion": return EndiveVersion.VALUE;
+            case "hostversion": return System.getProperty("java.version");
+            default: return null;
+        }
+    }
+
+    /** Computed on first use only (VER and uname start a process). */
+    private static final class SysVersion {
+        static final String VALUE = compute();
+
+        private static String compute() {
+            String name = System.getProperty("os.name", ""), version = System.getProperty("os.version", "");
+            if (WinPath.WINDOWS) {
+                // "Microsoft Windows [Version 10.0.26100.4652]": native says the first three
+                String ver = output("cmd.exe", "/c", "ver");
+                java.util.regex.Matcher m = ver == null ? null
+                    : java.util.regex.Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)").matcher(ver);
+                return m != null && m.find() ? "Windows " + m.group(1) + "." + m.group(2) + "." + m.group(3)
+                                             : "Windows " + version;
+            }
+            if (name.equals("Linux")) return "Linux " + version;
+            String u = output("uname", "-s", "-r");
+            return u != null && !u.isBlank() ? u.trim() : name + " " + version;
+        }
+
+        private static String output(String... command) {
+            try {
+                Process p = new ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectInput(ProcessBuilder.Redirect.from(new File(WinPath.WINDOWS ? "NUL" : "/dev/null"))).start();
+                byte[] b = p.getInputStream().readAllBytes();
+                return p.waitFor() == 0 ? new String(b, java.nio.charset.Charset.defaultCharset()) : null;
+            } catch (IOException | InterruptedException x) {
+                return null;
+            }
+        }
+    }
+
+    /** Endive's version, from the pom.properties of its runtime's jar (null if not there). */
+    private static final class EndiveVersion {
+        static final String VALUE = compute();
+
+        private static String compute() {
+            try (InputStream in = HostFunction.class.getResourceAsStream("/META-INF/maven/run.endive/runtime/pom.properties")) {
+                if (in == null) return null;
+                java.util.Properties p = new java.util.Properties();
+                p.load(in);
+                return p.getProperty("version");
+            } catch (IOException x) {
+                return null;
+            }
+        }
     }
 
     /*

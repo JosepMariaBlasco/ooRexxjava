@@ -22,7 +22,7 @@ fi
 # export: applying it again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=14000
+OOREXX_REV=14015
 if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$OOREXX_REV" ]; then
   rm -rf oorexx oorexx.tmp
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
@@ -46,7 +46,11 @@ C=$HERE/compat
 # IPv4 sockets for rxsock through the launcher (orx_wasi_net.h redirects rxsock's calls)
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -D_GNU_SOURCE -isystem "$C" -c "$C/orx_wasi_net.c" -o net.o
 EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
-CF="-isystem $C -include $C/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
+# the toolchain, for wasmsystem.cls (rxwasmsys.cpp: ORX_WASM_TOOLCHAIN and _VERSION, strings;
+# a header, not -D, so that no quoting has to survive CMake's flags)
+printf '#define ORX_WASM_TOOLCHAIN "wasi-sdk"\n#define ORX_WASM_TOOLCHAIN_VERSION "%s"\n' \
+  "$(basename "$W" | sed 's/^wasi-sdk-\([0-9]*\).*/\1/')" > orx_wasm_toolchain.h
+CF="-isystem $C -include $C/orx_wasi_compat.h -include $WORK/orx_wasm_toolchain.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU"
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/java \
   -c "$C/orx_wasi_embed.cpp" -o embed.o
@@ -101,6 +105,8 @@ for f in rxregexp/rxregexp.cls rxsock/socket.cls rxsock/streamsocket.cls rxsock/
          dateparser/dateparser.cls csvStream/csvStream.cls; do
   cp "oorexx/extensions/$f" dist/
 done
+# wasmsystem.cls (since r14009: the build and the host of a WebAssembly ooRexx)
+cp oorexx/extensions/platform/wasm/rxwasmsys/wasmsystem.cls dist/
 # the Rexx Parser and Highlighter (RFE #878, in ooRexx since r13570), as ooRexx installs
 # it: parser.cls and parser/ next to it, and its three utilities (shebang as rexx's)
 rm -rf dist/parser && cp -r oorexx/extensions/parser/parser oorexx/extensions/parser/parser.cls dist/

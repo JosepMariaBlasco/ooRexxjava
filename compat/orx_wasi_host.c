@@ -46,6 +46,8 @@ RXJ_IMPORT(api_start_server)
 int rxj_api_start_server(void);
 RXJ_IMPORT(signal_wait)
 int rxj_signal_wait(int last);
+RXJ_IMPORT(host_info)
+int rxj_host_info(const char *key, char *buf, int size);
 
 int orxWasmCommandRun(char **argv, char **envp, const char *cwd,
                       const char *input, int inputLength, int flags)
@@ -71,6 +73,14 @@ int orxWasmExecutablePath(char *buf, int size)
 int orxWasmLibraryDirectory(char *buf, int size)
 {
     return rxj_library_directory(buf, size);
+}
+
+/* SysVersion() and wasmsystem.cls (SysWasmHost.hpp): "sysversion" what native ooRexx
+   says on the JVM's system, "runtime" Endive, "runtimeversion" its version,
+   "hostversion" the JVM's (Host.java, hostInfo) */
+int orxWasmHostInfo(const char *key, char *buf, int size)
+{
+    return rxj_host_info(key, buf, size);
 }
 
 /* PARSE SOURCE and .RexxInfo~platform: who runs the interpreter. This module

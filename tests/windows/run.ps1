@@ -41,6 +41,12 @@ $out = & $rexx nested.rex 2>$null
 Check "a nested rexx, its exit code -1" "0 42|43|0|-1" ($out -join "|")
 $out = & $rexx (Join-Path $PSScriptRoot "args.rex") "abs" 2>$null
 Check "program by absolute Windows path" "[abs]" ($out -join "|")
+# SysVersion() as native says it (Host.java, orxWasmHostInfo: "Windows major.minor.build")
+# and wasmsystem.cls (since r14009); .NET's OSVersion is RtlGetVersion's, as native's
+$v = [Environment]::OSVersion.Version
+$out = @(& $rexx wasmsystem.rex 2>$null)
+Check "SysVersion(), as native" "SysVersion: Windows $($v.Major).$($v.Minor).$($v.Build)" $out[1]
+Check "wasmsystem.cls: toolchain, target, runtime" "toolchain: wasi-sdk 34|target: wasm32-wasip1-threads|runtime: Endive" (($out[2..3] + ($out[4] -replace ' [^ ]*$', '')) -join "|")
 # the local time zone (TimeZones.java): the host's without TZ, else TZ's (as .NET sees them)
 $now = [DateTime]::UtcNow
 $out = & $rexx -e "say time('O') / 3600000000" 2>$null
