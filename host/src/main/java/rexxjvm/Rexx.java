@@ -192,7 +192,8 @@ public final class Rexx implements AutoCloseable {
         synchronized (Rexx.class) {
             if (System.getProperty("rexxjvm.executable") == null) {
                 String home = Host.libraryDirectory();
-                if (home != null) System.setProperty("rexxjvm.executable", home + "rexx");
+                // as the launchers give it: rexx, or rexx.cmd on Windows (.RexxInfo~executable)
+                if (home != null) System.setProperty("rexxjvm.executable", home + (WinPath.WINDOWS ? "rexx.cmd" : "rexx"));
             }
         }
         Rexx rexx = new Rexx();

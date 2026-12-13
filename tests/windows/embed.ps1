@@ -21,7 +21,9 @@ foreach ($p in $programs) {
     $a = & $rexx @p 2>$null
     $ac = $LASTEXITCODE
     $errFile = New-TemporaryFile
-    $b = & java -cp $cp EmbedRun @p 2>$errFile
+    # -Xss16m, as the README asks of a host (and the launchers give): Endive's frames
+    # live on the calling thread's Java stack
+    $b = & java -Xss16m -cp $cp EmbedRun @p 2>$errFile
     $bc = $LASTEXITCODE
     $be = Get-Content $errFile; Remove-Item $errFile
     $a = @($a); $b = @($b)
