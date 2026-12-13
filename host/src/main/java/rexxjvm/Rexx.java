@@ -99,6 +99,30 @@ public final class Rexx implements AutoCloseable {
         public List<String> additional() { return additional; }
     }
 
+    /**
+     * The Java stack a thread must have left when it calls into an interpreter: Endive's
+     * frames live on it, and with less the interpreter's own check
+     * ({@code orxWasmNativeStackLow()}, {@link StackProbe}'s 1 MB reserve) ends ordinary
+     * programs in Error 11 (a JVM thread's default 1 MB: {@code .File~temporaryPath};
+     * tests/windows's programs need about 3 MB). 4 MB by default,
+     * {@code -Drexxjvm.callstack=SIZE}; 0 turns the check off.
+     */
+    static final long CALL_STACK = Run.size("rexxjvm.callstack", 4L << 20);
+
+    /** Threads that have passed the check once (a thread's stack does not change). */
+    private static final ThreadLocal<Boolean> STACK_CHECKED = new ThreadLocal<>();
+
+    private static void checkCallStack() {
+        if (CALL_STACK <= 0 || STACK_CHECKED.get() != null) return;
+        if (!StackProbe.has(CALL_STACK))
+            throw new IllegalStateException("thread " + Thread.currentThread().getName()
+                + " has less than " + (CALL_STACK >> 20) + " MB of Java stack left; the"
+                + " interpreter runs on the calling thread's Java stack: start the JVM with"
+                + " -Xss16m, or call from a thread made with a large stack (new Thread(null,"
+                + " task, name, 16L << 20)); -Drexxjvm.callstack=SIZE changes the minimum");
+        STACK_CHECKED.set(Boolean.TRUE);
+    }
+
     /** An ooRexx interpreter instance. Closing it terminates it. */
     public final class Interpreter implements AutoCloseable {
         final Entries.Request home;
@@ -110,7 +134,9 @@ public final class Rexx implements AutoCloseable {
         /**
          * Runs a program file, as {@code CALL} would, on the calling thread; each
          * argument is one Rexx argument ({@code null}: omitted). Returns the program's
-         * result, or {@code null} if it returns none.
+         * result, or {@code null} if it returns none. The calling thread needs a large
+         * Java stack ({@code -Xss16m}): with less than 4 MB left ({@code
+         * -Drexxjvm.callstack}) this throws {@link IllegalStateException} and runs nothing.
          */
         public String callProgram(String file, String... args) { return run(0, file, args); }
 
@@ -119,6 +145,7 @@ public final class Rexx implements AutoCloseable {
 
         private String run(int mode, String what, String[] args) {
             if (closed) throw new IllegalStateException("interpreter closed");
+            checkCallStack();
             List<String> list = new ArrayList<>(args.length + 1);
             list.add(Objects.requireNonNull(what));
             list.addAll(Arrays.asList(args));

@@ -33,11 +33,24 @@ final class StackProbe {
 
     /** Whether the calling thread's Java stack has less than {@link #RESERVE} left. */
     static boolean low() {
+        return !has(FRAMES);
+    }
+
+    /**
+     * Whether the calling thread's Java stack has at least about {@code bytes} left.
+     * Counted in interpreted frames (600 to 800 bytes, measured on JDK 21), as a
+     * thread's first probe runs; a compiled one asks for less (~256 bytes a frame).
+     */
+    static boolean has(long bytes) {
+        return has((int) Math.max(1, Math.min(Integer.MAX_VALUE, bytes / 768)));
+    }
+
+    private static boolean has(int frames) {
         try {
-            sink = probe(FRAMES, System.nanoTime());
-            return false;
-        } catch (StackOverflowError e) {
+            sink = probe(frames, System.nanoTime());
             return true;
+        } catch (StackOverflowError e) {
+            return false;
         }
     }
 

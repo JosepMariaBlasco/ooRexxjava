@@ -293,7 +293,13 @@ calls; how calls enter it (a pthread per call, handed by `thread-spawn` to
 the calling Java thread, attached to the instance) is in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md). Endive's
 frames live on the calling thread's Java stack: give the JVM `-Xss16m` or
-more (`dist/rexxj` does), or deep Rexx recursion fails. Strings only: Java objects cross through BSF4ooRexx (below).
+more (`dist/rexxj` does), or call from a thread made with a large stack
+(`new Thread(null, task, name, 16L << 20)`). Not only deep recursion needs it:
+with a thread's default 1 MB, ordinary programs end in Error 11 (the
+interpreter's own check keeps 1 MB in reserve; `.File~temporaryPath` alone
+needs more than 2 MB), so a call from a thread with less than 4 MB left throws
+`IllegalStateException` and runs nothing (`-Drexxjvm.callstack=SIZE`, 0: no
+check). Strings only: Java objects cross through BSF4ooRexx (below).
 Each `Rexx.start()` is a module of its own, with its own memory, in the same
 JVM (see "Several runs in one JVM"). Tests: `tests/embed/`.
 

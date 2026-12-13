@@ -100,6 +100,20 @@ public final class EmbedTest {
             d.start(); d.join();
             check("deep recursion", deep[0], "2000");
 
+            // a thread with a small Java stack is refused before anything runs
+            // (Rexx.CALL_STACK), and the interpreter is still usable after it
+            String[] small = new String[1];
+            Thread s = new Thread(null, () -> {
+                try {
+                    small[0] = in.eval("return 'ran'");
+                } catch (IllegalStateException x) {
+                    small[0] = x.getMessage().contains("-Xss16m") ? "refused" : x.getMessage();
+                }
+            }, "small", 1L << 20);
+            s.start(); s.join();
+            check("small Java stack refused", small[0], "refused");
+            check("usable after a refused call", in.eval("return 1+1"), "2");
+
             // a Rexx thread (REPLY) still running when the call returns
             check("reply", in.eval("return .t~new~go\n::class t\n::method go\nreply 'early'\ncall SysSleep 0.2\nsay 'after reply'"), "early");
 
@@ -111,7 +125,7 @@ public final class EmbedTest {
                 check(".local, second instance", other.eval("return .embedTest"), "second");
             }
 
-            // many foreign threads, Java's default stack, at once
+            // many foreign threads, the JVM's default stack (-Xss16m), at once
             AtomicLong ok = new AtomicLong();
             List<Thread> ts = new ArrayList<>();
             t0 = System.nanoTime();
