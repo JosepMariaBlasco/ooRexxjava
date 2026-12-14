@@ -93,6 +93,13 @@ final class FileSys {
             // the last name as stored (orxWasmStoredName()): an 8.3 name's long name
             new HostFunction("rexxjvm", "file_stored_name", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { storedName(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1], (int) a[2]) }),
+            // a Windows host's case sensitivity of a directory (orxWasmCaseSensitive()):
+            // 1, 0, -1 cannot tell
+            new HostFunction("rexxjvm", "file_case_sensitive", List.of(ValType.I32), i32,
+                (inst, a) -> new long[] { caseSensitive(path(inst.memory(), (int) a[0])) }),
+            // whether two names are the same existing file (orxWasmSameFile()): 1, 0, -1
+            new HostFunction("rexxjvm", "file_same", List.of(ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { sameFile(path(inst.memory(), (int) a[0]), path(inst.memory(), (int) a[1])) }),
             new HostFunction("rexxjvm", "file_symlink", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { symlink(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
                                                   path(inst.memory(), (int) a[1])) }),
@@ -531,6 +538,132 @@ final class FileSys {
         } catch (IOException | RuntimeException x) {
             return error(x);
         }
+    }
+
+    /**
+     * Whether a Windows directory tells names apart by case (a directory made case-sensitive
+     * with fsutil file setCaseSensitiveInfo, or WSL's): the directory of p, else the nearest
+     * one above it that exists. As oorexxwasm's Node host does it: a name of the directory
+     * with ASCII letters, the case of those swapped; if the directory lists that too, or it is
+     * not there, the directory tells them apart; if it is there, it is the same name. A
+     * directory with no such name: fsutil file queryCaseSensitiveInfo, whose message (in the
+     * system's language) is compared, the directory's name taken out, with the one for the
+     * Windows directory, which does not. 1, 0, or -1 when there is no answer.
+     */
+    static int caseSensitive(Path p) {
+        if (p == null) return -1;
+        try {
+            Path dir = p.toAbsolutePath().normalize();
+            while (!Files.isDirectory(dir)) {
+                dir = dir.getParent();
+                if (dir == null) return -1;
+            }
+            Set<String> listed = new HashSet<>();
+            try (var names = Files.newDirectoryStream(dir)) {
+                for (Path n : names) listed.add(n.getFileName().toString());
+            }
+            for (String name : listed) {
+                String other = swapCase(name);
+                if (other.equals(name)) continue;
+                if (listed.contains(other)) return 1;
+                try {
+                    Files.readAttributes(dir.resolve(other), BasicFileAttributes.class, NOFOLLOW);
+                    return 0;
+                } catch (NoSuchFileException x) {
+                    return 1;
+                } catch (IOException | RuntimeException x) {
+                    // another name may answer
+                }
+            }
+            String reference = caseReference();
+            String message = caseQuery(dir.toString());
+            if (reference == null || message == null) return -1;
+            return message.equals(reference) ? 0 : 1;
+        } catch (IOException | RuntimeException x) {
+            return -1;
+        }
+    }
+
+    private static String swapCase(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            b.append(c >= 'a' && c <= 'z' ? (char) (c - 32) : c >= 'A' && c <= 'Z' ? (char) (c + 32) : c);
+        }
+        return b.toString();
+    }
+
+    /** fsutil's message about the Windows directory (case-insensitive), computed once. */
+    private static volatile String caseReference;
+    private static volatile boolean caseReferenceDone;
+
+    private static String caseReference() {
+        if (!caseReferenceDone) {
+            String root = System.getenv("SystemRoot");
+            if (root == null) root = System.getenv("windir");
+            if (root == null) root = "C:\\Windows";
+            caseReference = Files.isDirectory(Paths.get(root)) ? caseQuery(Paths.get(root).toAbsolutePath().toString()) : null;
+            caseReferenceDone = true;
+        }
+        return caseReference;
+    }
+
+    /** fsutil file queryCaseSensitiveInfo DIR's message, without DIR's name; null if none. */
+    private static String caseQuery(String dir) {
+        String out = fsutil("file", "queryCaseSensitiveInfo", dir);
+        if (out == null) return null;
+        int at = out.toLowerCase().indexOf(dir.toLowerCase());
+        return at < 0 ? null : out.substring(0, at) + out.substring(at + dir.length());
+    }
+
+    /** fsutil.exe's standard output, trimmed; null if it cannot run. Needs no administrator. */
+    private static String fsutil(String... args) {
+        try {
+            List<String> command = new ArrayList<>();
+            command.add("fsutil.exe");
+            command.addAll(Arrays.asList(args));
+            Process process = new ProcessBuilder(command).redirectErrorStream(false)
+                .redirectInput(ProcessBuilder.Redirect.PIPE).start();
+            process.getOutputStream().close();
+            process.getErrorStream().close();
+            String out = new String(process.getInputStream().readAllBytes());
+            process.waitFor();
+            return out.trim();
+        } catch (IOException x) {
+            return null;
+        } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    /**
+     * Whether two Windows names are the same existing file, as oorexxwasm's Node host does
+     * it: the volume and the file's index (Files.isSameFile: 64 bits); two that match are the
+     * same file on NTFS, but ReFS's identifiers have 128 bits, so when the names differ,
+     * fsutil file queryFileID is asked for those. 1, 0 (or one does not exist), -1 no answer.
+     */
+    static int sameFile(Path a, Path b) {
+        if (a == null || b == null) return -1;
+        try {
+            Path file1 = a.toAbsolutePath().normalize(), file2 = b.toAbsolutePath().normalize();
+            if (!Files.exists(file1) || !Files.exists(file2)) return 0;
+            if (!Files.isSameFile(file1, file2)) return 0;
+            if (file1.toString().equals(file2.toString())) return 1;
+            String id1 = fileId(file1.toString()), id2 = fileId(file2.toString());
+            if (id1 != null && id2 != null) return id1.equals(id2) ? 1 : 0;
+            return 1;
+        } catch (IOException | RuntimeException x) {
+            return -1;
+        }
+    }
+
+    /** fsutil file queryFileID's 128-bit identifier, in lower case; null if none. */
+    private static String fileId(String file) {
+        String out = fsutil("file", "queryFileID", file);
+        if (out == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("0x[0-9A-Fa-f]{32}").matcher(out);
+        return m.find() ? m.group().toLowerCase() : null;
     }
 
     /** symlink(2): the target is stored as given, relative or absolute. */

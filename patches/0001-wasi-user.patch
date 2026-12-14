@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
 Date: Mon, 14 Dec 2026 15:54:50 +0100
-Subject: [PATCH] wasi-user: USERID() and "~" give the host's user under WASI
+Subject: [PATCH 1/2] wasi-user: USERID() and "~" give the host's user under
+ WASI
 
 wasi-libc has no passwd database; pwd.h answered USER, else "wasi". As
 Emscripten's build does (SysProcessEmscripten.cpp, Node's
@@ -17,10 +18,10 @@ HOME, else "wasi", as before. The two functions move from pwd.h
  3 files changed, 61 insertions(+), 14 deletions(-)
 
 diff --git a/common/platform/hosted/SysWasmHost.hpp b/common/platform/hosted/SysWasmHost.hpp
-index e3a986f..071319a 100644
+index 77fd46f..84870ca 100644
 --- a/common/platform/hosted/SysWasmHost.hpp
 +++ b/common/platform/hosted/SysWasmHost.hpp
-@@ -180,6 +180,10 @@ int orxWasmOutputMark(int which, int value) __attribute__((weak));
+@@ -193,6 +193,10 @@ int orxWasmOutputMark(int which, int value) __attribute__((weak));
   *   "runtime"         what runs the module (V8, SpiderMonkey, Endive...)
   *   "runtimeversion"  its version
   *   "hostversion"     the version of the host that PARSE SOURCE names
