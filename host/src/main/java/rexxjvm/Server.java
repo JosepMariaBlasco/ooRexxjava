@@ -350,7 +350,7 @@ public final class Server {
     static int endJavaThreads(ClassLoader loader, long timeout, TimeUnit unit) {
         Thread self = Thread.currentThread();
         List<Thread> left = new ArrayList<>();
-        for (Thread t : Thread.getAllStackTraces().keySet()) {
+        for (Thread t : allThreads()) {
             if (t == self || !t.isAlive()) continue;
             for (ClassLoader l = t.getContextClassLoader(); l != null; l = l.getParent()) {
                 if (l == loader) { left.add(t); t.interrupt(); break; }
@@ -365,6 +365,23 @@ public final class Server {
         int alive = 0;
         for (Thread t : left) if (t.isAlive()) alive++;
         return alive;
+    }
+
+    /**
+     * Every live platform thread, without their stacks. Not {@link Thread#getAllStackTraces()},
+     * which walks every thread's stack to its bottom: a run deep in a recursion has millions
+     * of frames on its 256 MB stack, and the walk, in one resource mark, took 4.5 GB of the
+     * JVM's native memory (NMT: Arena Chunk, {@code vframe::new_vframe} from
+     * {@code compiledVFrame::sender}) whenever another run ended at that moment: the OOM
+     * killer took the server during the suite's {@code expressions/SPECIAL} (14/12/2026).
+     */
+    static Thread[] allThreads() {
+        ThreadGroup root = Thread.currentThread().getThreadGroup();
+        while (root.getParent() != null) root = root.getParent();
+        Thread[] threads = new Thread[root.activeCount() + 16];
+        int n;
+        while ((n = root.enumerate(threads, true)) == threads.length) threads = new Thread[threads.length * 2];
+        return java.util.Arrays.copyOf(threads, n);
     }
 
     /**
