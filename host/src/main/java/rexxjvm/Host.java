@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * The functions the launcher gives the module (import module {@code "rexxjvm"}), behind
- * the host functions of {@code SysWasmHost.hpp} ({@code common/platform/java/orx_wasi_host.c}):
+ * the host functions of {@code SysWasmHost.hpp} ({@code common/platform/java/SysWasmHostJava.cpp}):
  * external commands as processes of the JVM's host, through {@link ProcessBuilder}, and
  * the paths behind {@code .RexxInfo~executable} and {@code ~libraryPath}.
  */
@@ -53,11 +53,11 @@ final class Host {
                     return null;
                 }),
             // whether the host is Windows: the interpreter then has Windows' names and
-            // shell (common/platform/java/orx_wasi_hosted.cpp, orx_wasi_fs.c)
+            // shell (common/platform/java/SysHostedJava.cpp, SysFileCallsJava.cpp)
             new HostFunction("rexxjvm", "host_windows", List.of(), i32,
                 (inst, a) -> new long[] { WinPath.WINDOWS ? 1 : 0 }),
             // whether the calling thread's Java stack is running low (StackProbe):
-            // orxWasmNativeStackLow(), common/platform/java/orx_wasi_host.c
+            // orxWasmNativeStackLow(), common/platform/java/SysWasmHostJava.cpp
             new HostFunction("rexxjvm", "stack_low", List.of(), i32,
                 (inst, a) -> new long[] { StackProbe.low() ? 1 : 0 }),
             new HostFunction("rexxjvm", "executable_path", List.of(ValType.I32, ValType.I32), i32,
@@ -143,7 +143,7 @@ final class Host {
      * The host's signals, for a process run (a hosted run gets them from its host,
      * Run.signal). SIGINT (Ctrl-C), SIGTERM and SIGHUP become a HALT in the
      * running program, as natively (a second one while the first HALT is still unseen
-     * ends the process: signalWait): the module's signal thread (common/platform/java/orx_wasi_host.c)
+     * ends the process: signalWait): the module's signal thread (common/platform/java/SysWasmHostJava.cpp)
      * waits here for them and calls the interpreter's orxWasmSignal(). Until that thread
      * waits, which is once the interpreter has started, a signal ends the process as
      * the default action would (128 + its number). Only for rexx itself: the tools

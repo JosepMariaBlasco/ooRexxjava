@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * The local time zone, for the module's localtime(), mktime() and tzname
- * (common/platform/java/orx_wasi_libc.c): wasi-libc has no time zones, so without this every local
+ * (common/platform/java/SysWasiCompatJava.cpp): wasi-libc has no time zones, so without this every local
  * time would be UTC. The zone is the module's TZ, as the C library reads it natively,
  * each time (a program may change TZ with VALUE(..., 'ENVIRONMENT')):
  * <ul>

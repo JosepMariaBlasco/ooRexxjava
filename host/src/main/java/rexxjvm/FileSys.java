@@ -44,10 +44,10 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * File system calls that WASI preview 1 cannot express, or that Chicory's WASI gets
- * wrong, for {@code common/platform/java/orx_wasi_fs.c} (which says why each one is here): stat and
+ * wrong, for {@code common/platform/java/SysFileCallsJava.cpp} (which says why each one is here): stat and
  * lstat with mode, owner, group and signed times; access against the file's
  * permissions; chmod; setting the times. Paths are the host's, absolute.
- * Every function returns 0, or one of the error codes below (orx_wasi_fs.c maps them
+ * Every function returns 0, or one of the error codes below (SysFileCallsJava.cpp maps them
  * to the module's errno values).
  */
 final class FileSys {
@@ -55,7 +55,7 @@ final class FileSys {
         EXDEV = 7, ELOOP = 8, EPERM = 9, EROFS = 10, EINVAL = 11, ENAMETOOLONG = 12, EBUSY = 13,
         ENOTSUP = 14, EIO = 15, EBADF = 16;
 
-    /** orx_wasi_fs.c's file types (an index into its table of S_IFxxx) */
+    /** SysFileCallsJava.cpp's file types (an index into its table of S_IFxxx) */
     static final int T_REG = 1, T_DIR = 2, T_LNK = 3, T_CHR = 4, T_BLK = 5, T_FIFO = 6, T_SOCK = 7;
 
     private static final LinkOption[] FOLLOW = {};
@@ -99,7 +99,7 @@ final class FileSys {
             new HostFunction("rexxjvm", "file_set_times",
                 List.of(ValType.I32, ValType.I32, ValType.I64, ValType.I64), i32,
                 (inst, a) -> new long[] { setTimes(path(inst.memory(), (int) a[0]), (int) a[1], a[2], a[3]) }),
-            // a Windows device (NUL, CON...): orx_wasi_fs.c's own descriptors
+            // a Windows device (NUL, CON...): SysFileCallsJava.cpp's own descriptors
             new HostFunction("rexxjvm", "dev_open", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { devOpen(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
                                                   a[1] != 0, a[2] != 0) }),
@@ -122,7 +122,7 @@ final class FileSys {
     /*
      * Windows' devices (NUL, CON, COM1...). java.nio opens one by its bare name (or any
      * path that ends in it) and reads and writes it, but cannot read its attributes, which
-     * Endive's path_open asks for first: orx_wasi_fs.c opens them here instead, by the
+     * Endive's path_open asks for first: SysFileCallsJava.cpp opens them here instead, by the
      * device's bare name, and keeps the handle as a descriptor of its own.
      */
     private static final Map<Integer, FileChannel> DEVICES = new ConcurrentHashMap<>();
@@ -207,7 +207,7 @@ final class FileSys {
 
     /*
      * A stream's file on a Windows host, with the sharing mode native ooRexx gives it
-     * (orxWasmOpen(), orx_wasi_fs.c): java.nio's NOSHARE_READ and NOSHARE_WRITE follow
+     * (orxWasmOpen(), SysFileCallsJava.cpp): java.nio's NOSHARE_READ and NOSHARE_WRITE follow
      * Win32's sharing rules exactly (tests/probe/sharing).
      */
     static final int O_READ = 1, O_WRITE = 2, O_CREAT = 4, O_EXCL = 8, O_TRUNC = 16;
@@ -292,7 +292,7 @@ final class FileSys {
         }
     }
 
-    // orx_wasi_fs.c's out[]
+    // SysFileCallsJava.cpp's out[]
     static final int F_TYPE = 0, F_MODE = 1, F_UID = 2, F_GID = 3, F_SIZE = 4, F_ATIME = 5, F_MTIME = 6,
         F_CTIME = 7, F_INO = 8, F_DEV = 9, F_NLINK = 10, F_RDEV = 11, F_COUNT = 12;
 
@@ -306,7 +306,7 @@ final class FileSys {
         return 0;
     }
 
-    /** The file's attributes in f (orx_wasi_fs.c's out[]): 0, or an error code. */
+    /** The file's attributes in f (SysFileCallsJava.cpp's out[]): 0, or an error code. */
     static int stat(Path p, boolean follow, long[] f) {
         LinkOption[] lo = follow ? FOLLOW : NOFOLLOW;
         try {
@@ -371,7 +371,7 @@ final class FileSys {
         }
     }
 
-    /** The type in an st_mode (S_IFMT), as orx_wasi_fs.c's index. */
+    /** The type in an st_mode (S_IFMT), as SysFileCallsJava.cpp's index. */
     static int type(int mode) {
         switch (mode & 0170000) {
             case 0100000: return T_REG;

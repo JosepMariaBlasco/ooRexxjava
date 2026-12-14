@@ -135,12 +135,12 @@ and accepts 2 in rxsock's stems (`rxsock.cpp`, `__wasi__`); both groups pass.
 A build configured from scratch on r13807 also found `tm_gmtoff` in wasi-libc's
 `struct tm` (`HAVE_TM_GMTOFF`), so `TIME('O')` read it, and our `localtime_r` left
 it at 0: `TIME('O')` was 0 in every zone (caught by `tests/windows/run.ps1`'s
-`TZ=America/New_York`). `compat/orx_wasi_stubs.c` (now trunk's `common/platform/java/orx_wasi_libc.c`, `patches/0003`) fills it, as natively.
+`TZ=America/New_York`). `compat/orx_wasi_stubs.c` (now trunk's `common/platform/java/SysWasiCompatJava.cpp`, `patches/0003`) fills it, as natively.
 On ooRexx r13843 with test/trunk r13844 (07/12/2026, `suite-jvm-r13843-server.csv`):
 **430 of 440**, 25,930 tests, 0 failures; ooSockets' ten groups, as before. Since this
 revision `PARSE SOURCE` and `.RexxInfo~platform` say **`JAVA`** (they said `WASI`): the
 interpreter asks its host for the name (`orxWasmPlatformName()`, oorexxwasm's 0001;
-ours is in `common/platform/java/orx_wasi_host.c`). test/trunk r13844 knows `JAVA` as a hosted
+ours is in `common/platform/java/SysWasmHostJava.cpp`). test/trunk r13844 knows `JAVA` as a hosted
 system and leaves it out of `restrictOS("UNIX")`, so four groups that passed here no
 longer run (`SysUnix` 30 tests, `SysGetMessage` 19, `rxapi` 4, `tilde` 1).
 On ooRexx r13856 with test/trunk r13856 (07/12/2026, `suite-jvm-r13856-server.csv`):
@@ -441,9 +441,9 @@ a name ending in a period or a space loses them as Windows' own (r13942), `NUL`,
 temporary directory is `TEMP`'s, and the environment's names do not differ by case.
 The rules are not ours: they are oorexxwasm's patch 0001 (`platform/hosted`,
 `windowsHostFileNames()` and `windowsHostShell()`, the ones Node on Windows uses),
-which `common/platform/java/orx_wasi_hosted.cpp` gives the interpreter when the JVM runs on
+which `common/platform/java/SysHostedJava.cpp` gives the interpreter when the JVM runs on
 Windows. Underneath, WASI has no drives: the launcher preopens each one as a
-directory (`/c`, `/d`: `host/.../WinPath.java`), and `common/platform/java/orx_wasi_fs.c` is the one
+directory (`/c`, `/d`: `host/.../WinPath.java`), and `common/platform/java/SysFileCallsJava.cpp` is the one
 place where a name of the interpreter's becomes the one WASI knows (wasi-libc's
 resolution of every name, wrapped at link time) and back (`getcwd`, `realpath`).
 Before that date the interpreter saw Windows as MSYS does (`C:\Users\x` was
@@ -457,7 +457,7 @@ on Windows; `ADDRESS BASH` and the other shells are looked up in `PATH` (Git Bas
 The end of line is Windows' too (9/12/2026): what `lineout` writes, `.endOfLine`,
 `.RexxInfo~endOfLine`, `Array~makeString`'s and `toString`'s default separator and the
 lines `ADDRESS ... WITH INPUT` sends are CR LF, as natively. The host answers
-(`orxWasmLineEnd()`, `common/platform/java/orx_wasi_hosted.cpp`) and the core asks it where the
+(`orxWasmLineEnd()`, `common/platform/java/SysHostedJava.cpp`) and the core asks it where the
 unix code had a fixed `"\n"` (our proposal, in trunk since r13889); `.endOfLine` and `.RexxInfo~endOfLine` are kept in the
 image, so they are asked at start-up and at run time. Reading needs nothing: unix's
 `SysFile::gets` already takes CR LF as one line end. The suite on Windows
@@ -763,7 +763,7 @@ host's: the platform's code that every hosted build runs (the case of a name on 
 `isHidden`, `*.*` in `SysFileTree`, RexxUtil's return codes). oorexxwasm's four Windows
 probes under rexxj print what native prints (FILESPEC, `~`, trailing periods, and
 since `d71c93e` the devices: `NUL`, `CON`, `COM1`... exist, and `NUL` takes writes, as
-natively; `common/platform/java/orx_wasi_fs.c` keeps them out of WASI, whose path_open asks java.nio
+natively; `common/platform/java/SysFileCallsJava.cpp` keeps them out of WASI, whose path_open asks java.nio
 for attributes a device does not have; Windows suite with it 416/446, the same failures,
 run 48772061261). Details in
 [`results/names/README.md`](results/names/README.md).
@@ -792,13 +792,13 @@ native's (TMP, TEMP, USERPROFILE). Linux **430 of 447**, 0 failures
 On trunk r13979 (12/12/2026; test/trunk r13979): r13968 has a Windows host give names
 as the file system stores them, take only the hidden attribute as hidden, match
 SysFileTree's patterns as native Windows and return Windows' error codes from RexxUtil.
-It asks the host two new questions, which `common/platform/java/orx_wasi_fs.c` answers through
+It asks the host two new questions, which `common/platform/java/SysFileCallsJava.cpp` answers through
 `FileSys.java`: `orxWasmStoredName()` (an 8.3 name's long name, `toRealPath` without
 following links) and `orxWasmFileHidden()` (`dos:hidden`). The names probe on Windows
 now prints what native prints, **line for line** (`windows-java-r13979.out`, run
 48951878795; 13 lines before). r13970 (#2222) has rxsock convert addresses outside its
 resolver lock, and wasi-libc's `inet_ntoa()` has one buffer for every thread:
-`common/platform/java/orx_wasi_net.h` gives rxsock one per thread, as glibc's. Linux **430 of 447**,
+`common/platform/java/SysWasiSockets.h` gives rxsock one per thread, as glibc's. Linux **430 of 447**,
 25,987 tests, 0 failures (`suite-jvm-r13979-server.csv`; the 17 are ooSockets').
 Windows **423 of 447** (runs 48952606208 and, for `SPECIAL`'s timeout, 48953871067;
 `suite-jvm-r13979-windows-java25.csv`): with test/trunk r13969 and r13979 `OPTIONS`,
@@ -813,9 +813,9 @@ shared code proposed); `RexxInfo`'s executable
 
 On trunk r13983 (12/12/2026; test/trunk r13983): r13982 gives a stream's sharing mode
 to the host (`SysWasmHost.hpp`'s `orxWasmOpen()`, our proposal, written by oorexxwasm).
-On a Windows host `common/platform/java/orx_wasi_fs.c` answers it: `FileSys.java`'s `file_open` opens
+On a Windows host `common/platform/java/SysFileCallsJava.cpp` answers it: `FileSys.java`'s `file_open` opens
 the file with java.nio's `NOSHARE_READ`/`NOSHARE_WRITE`, and the file is a descriptor of
-`orx_wasi_fs.c`'s own, as a device's, with a real lseek and fstat; a name that ends with
+`SysFileCallsJava.cpp`'s own, as a device's, with a real lseek and fstat; a name that ends with
 a separator stays with WASI (Stream's `test_bug_1940`). The sharing probe on Windows
 prints what native prints, **line for line**: 53 of 64 second opens refused
 ([`results/sharing/`](results/sharing/README.md), run 48961517674). r13981 formats
@@ -831,7 +831,7 @@ lost a character of a pipe or a FIFO: `SysFile::hasData()` now keeps the byte it
 and r13991 tests it on a FIFO. Under JAVA those tests failed differently: WASI has no
 file type for a FIFO, a socket or a device, and Endive's fstat gives them UNKNOWN
 (`st_mode` 0; `tests/probe/fifo`), so SysFile took a FIFO for an empty file and CHARS
-gave 0. `common/platform/java/orx_wasi_fs.c`'s `open()` now asks the launcher's stat for such a file's
+gave 0. `common/platform/java/SysFileCallsJava.cpp`'s `open()` now asks the launcher's stat for such a file's
 type, by its name, and `orx_wasi_fstat` gives it: a FIFO is transient, `/dev/null` a
 character device, as natively. Linux **430 of 447**, 25,989 tests, 0 failures
 (`suite-jvm-r13991-server.csv`; `SPECIAL` run alone, the kernel killed the warm JVM for
@@ -889,7 +889,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | The series for ooRexx's trunk (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`), applied by `build.sh` on a fresh export of trunk (r14015, our base; r14009 or later, our minimum, for `wasmsystem.cls`). Worked on as git commits: `scripts/series-repo.sh` makes the repository, `scripts/series-export.sh` writes the series back; `scripts/native-unchanged.py` (oorexxwasm's, with `platform/wasi` and `platform/java` among the port's directories) checks that native builds get the same input. Today `0001-wasi-build.patch`, the WASI build in trunk (`cmake/wasi-sdk-p1-threads.cmake`, the toolchain file, which was ours until 13/12/2026; `cmake/wasm-wasi.cmake`; `common/platform/wasi/`, what wasi-libc lacks, which was `compat/`'s): on its own a `rexx.wasm` that imports only WASI and runs in any WASI runtime with threads (wasmtime 40), in UTC, with no commands; `0002-wasi-rxsock.patch`, rxsock's sockets from the host under WASI (until 13/12/2026 `0001-wasi.patch`, then `0001-wasi-rxsock.patch`; the same change); and `0003-wasi-java-host.patch`, the JVM as the WASI build's host, `-DORX_WASM_HOST=java` (`common/platform/java/`: the host functions, the launcher's file system calls, local time, sockets, `platform/hosted`'s answers; `rexxapi/common/platform/java/SysHostConnection`, the shared API server; all of it was `compat/`'s and `platform/java/`'s until 13/12/2026): trunk alone then builds `JAVA`'s interpreter, which this repository's launcher runs. |
+| `patches/` | The series for ooRexx's trunk (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`), applied by `build.sh` on a fresh export of trunk (r14015, our base; r14009 or later, our minimum, for `wasmsystem.cls`). Worked on as git commits: `scripts/series-repo.sh` makes the repository, `scripts/series-export.sh` writes the series back; `scripts/native-unchanged.py` (oorexxwasm's, with `platform/wasi` and `platform/java` among the port's directories) checks that native builds get the same input. Today `0001-wasi-build.patch`, the WASI build in trunk (`cmake/wasi-sdk-p1-threads.cmake`, the toolchain file, which was ours until 13/12/2026; `cmake/wasm-wasi.cmake`; `common/platform/wasi/`, what wasi-libc lacks, which was `compat/`'s): on its own a `rexx.wasm` that imports only WASI and runs in any WASI runtime with threads (wasmtime 40), in UTC, with no commands; `0002-wasi-rxsock.patch`, rxsock's sockets from the host under WASI (until 13/12/2026 `0001-wasi.patch`, then `0001-wasi-rxsock.patch`; the same change); and `0003-wasi-java-host.patch`, the JVM as the WASI build's host, `-DORX_WASM_HOST=java` (`common/platform/java/`: the host functions, the launcher's file system calls, local time, sockets, `platform/hosted`'s answers; `rexxapi/common/platform/java/SysJavaConnection`, the shared API server; all of it was `compat/`'s and `platform/java/`'s until 13/12/2026): trunk alone then builds `JAVA`'s interpreter, which this repository's launcher runs. Since 14/12/2026 trunk's files are named as ooRexx names its own (`SysWasiCompat.h`, `SysWasmHostJava.cpp`, `SysJavaConnection.cpp`...; they were `orx_wasi_*`) and the host's are C++, with C linkage where they replace libc's functions or take the launcher's imports. |
 | `compat/` | What is still ours: `orx_wasi_embed.cpp`, the embedded mode's side in the module (step 4 of the series, next); and what is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |

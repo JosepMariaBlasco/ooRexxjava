@@ -306,9 +306,9 @@ final class Run {
             if (!k.equals("PWD") && !k.equals("PATH")) ob.withEnvironment(k, e.getValue());
         }
         if (path != null) ob.withEnvironment("PATH", path);
-        // PWD: where the module starts (common/platform/java/orx_wasi_libc.c), as WASI knows it
+        // PWD: where the module starts (common/platform/java/SysWasiCompatJava.cpp), as WASI knows it
         ob.withEnvironment("PWD", WinPath.toGuest(o.cwd != null ? o.cwd : System.getProperty("user.dir")));
-        // the C stack of the threads the interpreter creates (common/platform/java/orx_wasi_host.c,
+        // the C stack of the threads the interpreter creates (common/platform/java/SysWasmHostJava.cpp,
         // orxWasiThreadStack): -Drexxjvm.threadstack=1M, else REXXJVM_THREADSTACK
         String threadStack = System.getProperty("rexxjvm.threadstack");
         if (threadStack != null) ob.withEnvironment("REXXJVM_THREADSTACK", threadStack);

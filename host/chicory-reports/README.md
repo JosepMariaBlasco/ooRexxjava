@@ -1,7 +1,7 @@
 # Reproductions for reports to Chicory (03/11/2026)
 
 Small WASI programs (C, built with wasi-sdk 34) and a synthetic module that
-show what this project works around elsewhere (`common/platform/java/orx_wasi_fs.c` for the
+show what this project works around elsewhere (`common/platform/java/SysFileCallsJava.cpp` for the
 WASI points, `host/chicory-patch/` for the compiler). Run on Chicory 1.7.5,
 the latest release, and on a build of Chicory's `main` at `e2e2e40`
 (27/05/2026): same results on both. `run.sh` builds and runs them all:

@@ -46,7 +46,7 @@ C=$HERE/compat
 # exceptions (exnref), wasi-libc's emulations, the launcher's file system calls
 WASI=$WORK/oorexx/common/platform/wasi
 EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
-CF="-isystem $WASI -include $WASI/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU -include $WORK/oorexx/common/platform/java/orx_wasi_fs.h"
+CF="-isystem $WASI -include $WASI/SysWasiCompat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU -include $WORK/oorexx/common/platform/java/SysFileCallsJava.h"
 # the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
 "$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/unix \
   -c "$C/orx_wasi_embed.cpp" -o embed.o

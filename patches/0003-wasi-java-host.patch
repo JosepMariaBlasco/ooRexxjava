@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
-Date: Sun, 13 Dec 2026 17:09:22 +0100
+Date: Mon, 14 Dec 2026 07:24:44 +0100
 Subject: [PATCH 3/3] wasi-java-host: the JVM as the WASI build's host
  (ORX_WASM_HOST=java)
 
@@ -8,22 +8,26 @@ Subject: [PATCH 3/3] wasi-java-host: the JVM as the WASI build's host
 any Java virtual machine, which gives the module the imports of
 common/platform/java (import module "rexxjvm"):
 
-- orx_wasi_host.c: the host functions of SysWasmHost.hpp (commands as
+- SysWasmHostJava.cpp: the host functions of SysWasmHost.hpp (commands as
   the JVM's host's processes, .RexxInfo~executable and ~libraryPath,
   signals, thread stacks, whether the Java stack is low), the real
   process ids, the shared API server's connections;
-- orx_wasi_fs.c and orx_wasi_fs.h: the file system calls the launcher
+- SysFileCallsJava.cpp and .h: the file system calls the launcher
   does instead of WASI (permission bits, times before 1970, a Windows
   host's names and devices), included in every translation unit after
-  orx_wasi_compat.h, and the link's --wrap of open, read, write, lseek,
+  SysWasiCompat.h, and the link's --wrap of open, read, write, lseek,
   close and __wasilibc_find_relpath_alloc;
-- orx_wasi_libc.c: the initial directory and local time (TZ, else the
-  JVM's zone), strong over orx_wasi_stubs.c's weak ones;
-- orx_wasi_net.c, .h and orx_wasi_sockdefs.h: IPv4 sockets for rxsock;
-- orx_wasi_hosted.cpp: JAVA's answers to platform/hosted (on a Windows
+- SysWasiCompatJava.cpp: the initial directory and local time (TZ, else the
+  JVM's zone), strong over SysWasiCompat.cpp's weak ones;
+- SysSocketsJava.cpp, SysWasiSockets.h (the header rxsock includes) and
+  SysSocketDefinitionsJava.h: IPv4 sockets for rxsock;
+- SysHostedJava.cpp: JAVA's answers to platform/hosted (on a Windows
   host, Windows' names and shell);
-- rexxapi/common/platform/java/SysHostConnection: the API server shared
+- rexxapi/common/platform/java/SysJavaConnection: the API server shared
   between processes, over the host's connections.
+
+The host's sources are C++; what replaces libc's or the interpreter's
+weak functions, and the launcher's imports, have C linkage.
 
 With it rxsock and rxunixsys are linked in (ORX_WASM_SYSTEM_PACKAGES on),
 getpid() is the host's (not libwasi-emulated-getpid's constant), and the
@@ -33,30 +37,30 @@ Nothing changes for any other build.
 ---
  CMakeLists.txt                                |  32 +-
  cmake/wasm-wasi.cmake                         |  26 +-
- common/platform/java/orx_wasi_fs.c            | 992 ++++++++++++++++++
- common/platform/java/orx_wasi_fs.h            |  62 ++
- common/platform/java/orx_wasi_host.c          | 258 +++++
- common/platform/java/orx_wasi_hosted.cpp      |  44 +
- common/platform/java/orx_wasi_libc.c          | 118 +++
- common/platform/java/orx_wasi_net.c           | 681 ++++++++++++
- common/platform/java/orx_wasi_net.h           |  87 ++
- common/platform/java/orx_wasi_sockdefs.h      |  86 ++
- .../platform/java/SysHostConnection.cpp       | 201 ++++
- .../platform/java/SysHostConnection.hpp       |  77 ++
- 12 files changed, 2661 insertions(+), 3 deletions(-)
- create mode 100644 common/platform/java/orx_wasi_fs.c
- create mode 100644 common/platform/java/orx_wasi_fs.h
- create mode 100644 common/platform/java/orx_wasi_host.c
- create mode 100644 common/platform/java/orx_wasi_hosted.cpp
- create mode 100644 common/platform/java/orx_wasi_libc.c
- create mode 100644 common/platform/java/orx_wasi_net.c
- create mode 100644 common/platform/java/orx_wasi_net.h
- create mode 100644 common/platform/java/orx_wasi_sockdefs.h
- create mode 100644 rexxapi/common/platform/java/SysHostConnection.cpp
- create mode 100644 rexxapi/common/platform/java/SysHostConnection.hpp
+ common/platform/java/SysFileCallsJava.cpp     | 997 ++++++++++++++++++
+ common/platform/java/SysFileCallsJava.h       |  62 ++
+ common/platform/java/SysHostedJava.cpp        |  44 +
+ .../platform/java/SysSocketDefinitionsJava.h  |  86 ++
+ common/platform/java/SysSocketsJava.cpp       | 686 ++++++++++++
+ common/platform/java/SysWasiCompatJava.cpp    | 122 +++
+ common/platform/java/SysWasiSockets.h         |  87 ++
+ common/platform/java/SysWasmHostJava.cpp      | 263 +++++
+ .../platform/java/SysJavaConnection.cpp       | 201 ++++
+ .../platform/java/SysJavaConnection.hpp       |  77 ++
+ 12 files changed, 2680 insertions(+), 3 deletions(-)
+ create mode 100644 common/platform/java/SysFileCallsJava.cpp
+ create mode 100644 common/platform/java/SysFileCallsJava.h
+ create mode 100644 common/platform/java/SysHostedJava.cpp
+ create mode 100644 common/platform/java/SysSocketDefinitionsJava.h
+ create mode 100644 common/platform/java/SysSocketsJava.cpp
+ create mode 100644 common/platform/java/SysWasiCompatJava.cpp
+ create mode 100644 common/platform/java/SysWasiSockets.h
+ create mode 100644 common/platform/java/SysWasmHostJava.cpp
+ create mode 100644 rexxapi/common/platform/java/SysJavaConnection.cpp
+ create mode 100644 rexxapi/common/platform/java/SysJavaConnection.hpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index c0461e4..bb27304 100644
+index 4abc80b..9c8f39f 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -737,6 +737,10 @@ elseif (ORX_WASM AND DEFINED ORX_WASM_REXXAPI_SOURCES)
@@ -66,7 +70,7 @@ index c0461e4..bb27304 100644
 +elseif (ORX_WASM_HOST STREQUAL "java")
 +   # the API server shared between processes, over the JVM host's connections
 +   set (platform_rexxapi_sources
-+            ${build_rexxapi_common_dir}/platform/java/SysHostConnection.cpp)
++            ${build_rexxapi_common_dir}/platform/java/SysJavaConnection.cpp)
  elseif (ORX_WASI)
     # WASI preview 1 has no sockets: the API server is used in-process
     # (SysLoopbackConnection), unless the host has a daemon (orxWasmApiDaemon)
@@ -81,22 +85,22 @@ index c0461e4..bb27304 100644
        set (ORX_WASM_SYSTEM_PACKAGES ON)
 @@ -1302,6 +1306,32 @@ if (EMSCRIPTEN)
  elseif (ORX_WASI)
-   # what WASI preview 1 lacks (orx_wasi_compat.h), in librexx
-   target_sources(rexx PRIVATE ${build_common_dir}/platform/wasi/orx_wasi_stubs.c)
+   # what WASI preview 1 lacks (SysWasiCompat.h), in librexx
+   target_sources(rexx PRIVATE ${build_common_dir}/platform/wasi/SysWasiCompat.cpp)
 +  if (ORX_WASM_HOST STREQUAL "java")
 +    # the JVM host (wasm-wasi.cmake): its functions, in librexx
 +    set (java_host_sources
-+         ${build_common_dir}/platform/java/orx_wasi_host.c
-+         ${build_common_dir}/platform/java/orx_wasi_fs.c
-+         ${build_common_dir}/platform/java/orx_wasi_net.c
-+         ${build_common_dir}/platform/java/orx_wasi_libc.c)
++         ${build_common_dir}/platform/java/SysWasmHostJava.cpp
++         ${build_common_dir}/platform/java/SysFileCallsJava.cpp
++         ${build_common_dir}/platform/java/SysSocketsJava.cpp
++         ${build_common_dir}/platform/java/SysWasiCompatJava.cpp)
 +    target_sources(rexx PRIVATE ${java_host_sources}
-+         ${build_common_dir}/platform/java/orx_wasi_hosted.cpp)
-+    # the host's own calls are not redirected to it (orx_wasi_fs.h)
++         ${build_common_dir}/platform/java/SysHostedJava.cpp)
++    # the host's own calls are not redirected to it (SysFileCallsJava.h)
 +    set_property(SOURCE ${java_host_sources} APPEND PROPERTY COMPILE_DEFINITIONS ORX_WASI_FS_IMPLEMENTATION)
-+    # orx_wasi_net.h, for rxsock
++    # SysWasiSockets.h, for rxsock
 +    target_include_directories(rexx PRIVATE ${build_common_dir}/platform/java)
-+    # every name libc is given goes through orx_wasi_fs.c (a Windows host's
++    # every name libc is given goes through SysFileCallsJava.cpp (a Windows host's
 +    # names); open, read, write, lseek, close too: a Windows device (NUL,
 +    # CON...) never goes to WASI.  The main thread's C stack is 2 MB (about
 +    # 26,000 levels of Rexx recursion; natively about 15,000-22,500 with
@@ -113,7 +117,7 @@ index c0461e4..bb27304 100644
    # its major version, from the first line of its VERSION file ("34.0")
    set (ORX_WASI_SDK_VERSION "")
 diff --git a/cmake/wasm-wasi.cmake b/cmake/wasm-wasi.cmake
-index 6dabd52..8602b35 100644
+index 90418f1..a63fb60 100644
 --- a/cmake/wasm-wasi.cmake
 +++ b/cmake/wasm-wasi.cmake
 @@ -11,6 +11,23 @@
@@ -132,7 +136,7 @@ index 6dabd52..8602b35 100644
 +  set(ORX_WASI_HOST_DIR ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/java)
 +  # the file system calls the launcher does instead of WASI, in every
 +  # translation unit (the configuration checks see the same headers)
-+  set(ORX_WASI_HOST_FLAGS " -include ${ORX_WASI_HOST_DIR}/orx_wasi_fs.h")
++  set(ORX_WASI_HOST_FLAGS " -include ${ORX_WASI_HOST_DIR}/SysFileCallsJava.h")
 +elseif (NOT ORX_WASM_HOST STREQUAL "")
 +  message(FATAL_ERROR "ORX_WASM_HOST=${ORX_WASM_HOST}: a WASI host is none or java")
 +endif ()
@@ -153,21 +157,21 @@ index 6dabd52..8602b35 100644
  endforeach()
  
  # the system headers wasi-libc lacks (common/platform/wasi), and what every
- # translation unit needs (orx_wasi_compat.h); native WebAssembly exceptions,
+ # translation unit needs (SysWasiCompat.h); native WebAssembly exceptions,
  # the standardized encoding (exnref), as in the Emscripten build: ooRexx
  # raises its conditions as C++ exceptions
--set(ORX_WASI_COMPILE_FLAGS "-isystem ${ORX_WASI_DIR} -include ${ORX_WASI_DIR}/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false${ORX_WASI_DEFINES}")
-+set(ORX_WASI_COMPILE_FLAGS "-isystem ${ORX_WASI_DIR} -include ${ORX_WASI_DIR}/orx_wasi_compat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false${ORX_WASI_DEFINES}${ORX_WASI_HOST_FLAGS}")
+-set(ORX_WASI_COMPILE_FLAGS "-isystem ${ORX_WASI_DIR} -include ${ORX_WASI_DIR}/SysWasiCompat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false${ORX_WASI_DEFINES}")
++set(ORX_WASI_COMPILE_FLAGS "-isystem ${ORX_WASI_DIR} -include ${ORX_WASI_DIR}/SysWasiCompat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false${ORX_WASI_DEFINES}${ORX_WASI_HOST_FLAGS}")
 +
  set(CMAKE_C_FLAGS "${ORX_WASI_COMPILE_FLAGS} ${CMAKE_C_FLAGS}")
  set(CMAKE_CXX_FLAGS "${ORX_WASI_COMPILE_FLAGS} ${CMAKE_CXX_FLAGS}")
  
-diff --git a/common/platform/java/orx_wasi_fs.c b/common/platform/java/orx_wasi_fs.c
+diff --git a/common/platform/java/SysFileCallsJava.cpp b/common/platform/java/SysFileCallsJava.cpp
 new file mode 100644
-index 0000000..bd665b9
+index 0000000..6109d0f
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_fs.c
-@@ -0,0 +1,992 @@
++++ b/common/platform/java/SysFileCallsJava.cpp
+@@ -0,0 +1,997 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
 +/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
@@ -208,7 +212,7 @@ index 0000000..bd665b9
 + * Also, an empty path names nothing (ENOENT), as in POSIX; under WASI it was
 + * the preopened directory itself.
 + *
-+ * orx_wasi_fs.h redirects the interpreter's calls here (macros), but not this
++ * SysFileCallsJava.h redirects the interpreter's calls here (macros), but not this
 + * file's own (ORX_WASI_FS_IMPLEMENTATION). The launcher's file system is the
 + * host's (preopened at "/"), so a path in the module is the host's path.
 + */
@@ -227,6 +231,9 @@ index 0000000..bd665b9
 +#include <utime.h>
 +#include <sys/stat.h>
 +#include <sys/time.h>
++
++extern "C"
++{
 +
 +#define RXJ_IMPORT(name) __attribute__((import_module("rexxjvm"), import_name(#name)))
 +
@@ -291,7 +298,7 @@ index 0000000..bd665b9
 +
 +   On a JVM on Windows the interpreter has Windows names (C:\dir\file, either
 +   slash, C:file, \dir: platform/hosted's windowsHostFileNames(), which
-+   orx_wasi_hosted.cpp gives it). WASI has no drives: the launcher preopens each one
++   SysHostedJava.cpp gives it). WASI has no drives: the launcher preopens each one
 +   as a directory (/c, /d: Run.java, WinPath), and wasi-libc knows only those. The
 +   two meet here and nowhere else:
 +
@@ -807,12 +814,12 @@ index 0000000..bd665b9
 +    rxj_timespec(&st->st_ctim, f[F_CTIME]);
 +}
 +
-+int orx_wasi_stat(const char *restrict p, struct stat *restrict st)
++int orx_wasi_stat(const char *p, struct stat *st)
 +{
 +    return rxj_stat(p, st, 1);
 +}
 +
-+int orx_wasi_lstat(const char *restrict p, struct stat *restrict st)
++int orx_wasi_lstat(const char *p, struct stat *st)
 +{
 +    return rxj_stat(p, st, 0);
 +}
@@ -993,7 +1000,7 @@ index 0000000..bd665b9
 +    size_t length = strlen(name) + 1;
 +    if (buf == NULL)
 +    {
-+        buf = malloc(size > length ? size : length);
++        buf = static_cast<char *>(malloc(size > length ? size : length));
 +        if (buf == NULL)
 +        {
 +            return NULL;
@@ -1160,11 +1167,13 @@ index 0000000..bd665b9
 +    }
 +    return rxj_dev_descriptor(handle, access, 1);
 +}
-diff --git a/common/platform/java/orx_wasi_fs.h b/common/platform/java/orx_wasi_fs.h
++
++} // extern "C"
+diff --git a/common/platform/java/SysFileCallsJava.h b/common/platform/java/SysFileCallsJava.h
 new file mode 100644
-index 0000000..66e82ae
+index 0000000..6c42f19
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_fs.h
++++ b/common/platform/java/SysFileCallsJava.h
 @@ -0,0 +1,62 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
@@ -1176,14 +1185,14 @@ index 0000000..66e82ae
 +/* https://www.oorexx.org/license.html                                        */
 +/*                                                                            */
 +/*----------------------------------------------------------------------------*/
-+/* The JVM host's file system calls (orx_wasi_fs.c), included in every
++/* The JVM host's file system calls (SysFileCallsJava.cpp), included in every
 +   translation unit (-include, wasm-wasi.cmake) after common/platform/wasi/
-+   orx_wasi_compat.h.  The host's own sources (ORX_WASI_FS_IMPLEMENTATION)
++   SysWasiCompat.h.  The host's own sources (ORX_WASI_FS_IMPLEMENTATION)
 +   keep the calls as they are. */
-+#ifndef ORX_WASI_FS_H
-+#define ORX_WASI_FS_H
++#ifndef SysFileCallsJava_Included
++#define SysFileCallsJava_Included
 +
-+/* File system calls done by the launcher instead of WASI (orx_wasi_fs.c says
++/* File system calls done by the launcher instead of WASI (SysFileCallsJava.cpp says
 +   why). The system headers come first, so that their declarations keep their
 +   names and only the calls after this point are redirected; their include
 +   guards keep later inclusions from declaring them again. */
@@ -1228,275 +1237,11 @@ index 0000000..66e82ae
 +#define realpath(p, r) orx_wasi_realpath(p, r)
 +#endif
 +#endif
-diff --git a/common/platform/java/orx_wasi_host.c b/common/platform/java/orx_wasi_host.c
+diff --git a/common/platform/java/SysHostedJava.cpp b/common/platform/java/SysHostedJava.cpp
 new file mode 100644
-index 0000000..1480d74
+index 0000000..25a9191
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_host.c
-@@ -0,0 +1,258 @@
-+/*----------------------------------------------------------------------------*/
-+/*                                                                            */
-+/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
-+/*                                                                            */
-+/* This program and the accompanying materials are made available under       */
-+/* the terms of the Common Public License v1.0 which accompanies this         */
-+/* distribution. A copy is also available at the following address:           */
-+/* https://www.oorexx.org/license.html                                        */
-+/*                                                                            */
-+/*----------------------------------------------------------------------------*/
-+/*
-+ * The host functions of SysWasmHost.hpp (weak symbols in the interpreter),
-+ * defined for the JVM (ORX_WASM_HOST=java): each one calls a function the
-+ * Java launcher gives the module (import module "rexxjvm").
-+ *
-+ * External commands run as processes of the JVM's host (ProcessBuilder);
-+ * .RexxInfo~executable and ~libraryPath come from the launcher.
-+ * Below them, the real process ids, and the connections to the Rexx API
-+ * server shared between processes.
-+ * The contract (arguments, flags, return values) is SysWasmHost.hpp's.
-+ */
-+
-+#include <stddef.h>
-+#include <sys/types.h>
-+
-+#define RXJ_IMPORT(name) __attribute__((import_module("rexxjvm"), import_name(#name)))
-+
-+RXJ_IMPORT(command_run)
-+int rxj_command_run(char **argv, char **envp, const char *cwd,
-+                    const char *input, int inputLength, int flags);
-+RXJ_IMPORT(command_result_length)
-+int rxj_command_result_length(int which);
-+RXJ_IMPORT(command_result_copy)
-+void rxj_command_result_copy(int which, char *buf);
-+RXJ_IMPORT(executable_path)
-+int rxj_executable_path(char *buf, int size);
-+RXJ_IMPORT(library_directory)
-+int rxj_library_directory(char *buf, int size);
-+RXJ_IMPORT(process_id)
-+int rxj_process_id(int parent);
-+RXJ_IMPORT(api_available)
-+int rxj_api_available(void);
-+RXJ_IMPORT(api_connect)
-+int rxj_api_connect(const char *service);
-+RXJ_IMPORT(api_listen)
-+int rxj_api_listen(const char *service);
-+RXJ_IMPORT(api_accept)
-+int rxj_api_accept(int handle);
-+RXJ_IMPORT(api_read)
-+int rxj_api_read(int handle, void *buf, int size);
-+RXJ_IMPORT(api_write)
-+int rxj_api_write(int handle, const void *buf, int size);
-+RXJ_IMPORT(api_close)
-+void rxj_api_close(int handle);
-+RXJ_IMPORT(api_start_server)
-+int rxj_api_start_server(void);
-+RXJ_IMPORT(signal_wait)
-+int rxj_signal_wait(int last);
-+RXJ_IMPORT(host_info)
-+int rxj_host_info(const char *key, char *buf, int size);
-+
-+int orxWasmCommandRun(char **argv, char **envp, const char *cwd,
-+                      const char *input, int inputLength, int flags)
-+{
-+    return rxj_command_run(argv, envp, cwd, input, inputLength, flags);
-+}
-+
-+int orxWasmCommandResultLength(int which)
-+{
-+    return rxj_command_result_length(which);
-+}
-+
-+void orxWasmCommandResultCopy(int which, char *buf)
-+{
-+    rxj_command_result_copy(which, buf);
-+}
-+
-+int orxWasmExecutablePath(char *buf, int size)
-+{
-+    return rxj_executable_path(buf, size);
-+}
-+
-+int orxWasmLibraryDirectory(char *buf, int size)
-+{
-+    return rxj_library_directory(buf, size);
-+}
-+
-+/* SysVersion() and wasmsystem.cls (SysWasmHost.hpp): "sysversion" what native ooRexx
-+   says on the JVM's system, "runtime" Endive, "runtimeversion" its version,
-+   "hostversion" the JVM's (Host.java, hostInfo) */
-+int orxWasmHostInfo(const char *key, char *buf, int size)
-+{
-+    return rxj_host_info(key, buf, size);
-+}
-+
-+/* PARSE SOURCE and .RexxInfo~platform: who runs the interpreter. This module
-+   imports the JVM host's functions (rexxj), so it runs nowhere else. */
-+const char *orxWasmPlatformName(void)
-+{
-+    return "JAVA";
-+}
-+
-+/* The real process ids (libwasi-emulated-getpid's getpid() is a constant:
-+   every process would be the same session of the shared API server). */
-+pid_t getpid(void)
-+{
-+    static pid_t pid = 0;
-+    if (pid == 0)
-+    {
-+        pid = (pid_t)rxj_process_id(0);
-+    }
-+    return pid;
-+}
-+
-+pid_t getppid(void)
-+{
-+    return (pid_t)rxj_process_id(1);
-+}
-+
-+/* The shared Rexx API server's connections (rexxapi/common/platform/java/
-+   SysHostConnection.hpp), over the launcher's Unix domain sockets. */
-+int orxWasiApiAvailable(void) { return rxj_api_available(); }
-+int orxWasiApiConnect(const char *service) { return rxj_api_connect(service); }
-+int orxWasiApiListen(const char *service) { return rxj_api_listen(service); }
-+int orxWasiApiAccept(int handle) { return rxj_api_accept(handle); }
-+long orxWasiApiRead(int handle, void *buf, size_t size)
-+{
-+    return rxj_api_read(handle, buf, size > 0x40000000 ? 0x40000000 : (int)size);
-+}
-+long orxWasiApiWrite(int handle, const void *buf, size_t size)
-+{
-+    return rxj_api_write(handle, buf, (int)size);
-+}
-+void orxWasiApiClose(int handle) { rxj_api_close(handle); }
-+int orxWasiApiStartServer(void) { return rxj_api_start_server(); }
-+
-+/* The host's signals (SystemInterpreter.cpp's hook, called when the
-+   interpreter starts): a thread that waits in the launcher for the next
-+   SIGINT, SIGTERM or SIGHUP it gets and posts it as natively, with the
-+   interpreter's orxWasmSignal() (a HALT in every activity, sleeps ended).
-+   Calling the export from a thread of the JVM's own would have no stack or
-+   thread-local storage of its own in the module: this is a thread of the
-+   program. rxj_signal_wait() returns -1 when the launcher gives no signals
-+   (a tool, or a JVM without sun.misc.Signal): the thread ends. It is told what
-+   the last signal did: 1 a HALT posted, 0 the previous HALT still unseen by the
-+   program, -1 none yet; with 0 the launcher ends the process as the signal's
-+   default action would (a program that does not see its HALTs is hung: a
-+   second SIGTERM or Ctrl-C ends it; natively only SIGKILL would). */
-+#include <pthread.h>
-+int orxWasmSignal(int sig);
-+
-+static void *orx_wasi_signal_thread(void *unused)
-+{
-+    (void)unused;
-+    int last = -1;
-+    for (;;)
-+    {
-+        int sig = rxj_signal_wait(last);
-+        if (sig < 0)
-+        {
-+            return NULL;
-+        }
-+        last = orxWasmSignal(sig);
-+    }
-+}
-+
-+void orxWasiStartSignals(void)
-+{
-+    static int started = 0;
-+    if (started)
-+    {
-+        return;
-+    }
-+    started = 1;
-+    pthread_t t;
-+    if (pthread_create(&t, NULL, orx_wasi_signal_thread, NULL) == 0)
-+    {
-+        pthread_detach(t);
-+    }
-+}
-+
-+/* The C stack of the threads the interpreter creates (activities: START,
-+   REPLY, early reply of a method) and of the threads that run Rexx for Java
-+   (orx_wasi_embed.cpp's workers). Natively a new activity gets the stack size
-+   of the thread that creates it, 8 MB natively, which Linux only
-+   reserves; under WASI pthread_create takes it with malloc from the linear
-+   memory, and Chicory backs every page of it with Java heap as soon as the
-+   memory grows: 8 MB per live thread, and at most ~240 threads in the 2 GB
-+   the module may have. A Rexx call level takes ~80 bytes of this stack under
-+   WASI (~370 natively: Chicory's frames are on the Java stack), so 512 KB
-+   gives a thread ~5,900 levels of Rexx recursion (natively ~22,500 with
-+   8 MB; ooRexx's suite expects at least 5,000 on any thread, CALL.testGroup,
-+   #2106: 256 KB, the default until r13514, gave ~2,660) and room for ~4,000
-+   live threads (BSF4ooRexx's rgf_multithreading has 2,601 live at once in
-+   its heavier case).
-+   Rexx recursion is checked against the stack (Activity::checkStackSpace,
-+   error 11), so running out of it is an ordinary error. REXXJVM_THREADSTACK overrides the default: bytes, or
-+   with a K or M suffix (1M, 2M); at least 128K, at most 256M (the
-+   launcher sets it from -Drexxjvm.threadstack, RunWasm.java). The main
-+   thread has 2 MB (-z stack-size, wasm-wasi.cmake): with 8 MB its ~104,000 levels could exhaust
-+   the Java stack under them (256 MB, Run.STACK) before error 11. */
-+#include <stdlib.h>
-+#define ORX_WASI_THREAD_STACK_DEFAULT (512 * 1024)
-+#define ORX_WASI_THREAD_STACK_MIN     (128 * 1024)
-+
-+size_t orxWasiThreadStack(void)
-+{
-+    static size_t size = 0;
-+    if (size == 0)
-+    {
-+        size_t s = ORX_WASI_THREAD_STACK_DEFAULT;
-+        const char *e = getenv("REXXJVM_THREADSTACK");
-+        if (e != NULL && *e != '\0')
-+        {
-+            char *end;
-+            unsigned long v = strtoul(e, &end, 10);
-+            if (*end == 'k' || *end == 'K')
-+            {
-+                v *= 1024; end++;
-+            }
-+            else if (*end == 'm' || *end == 'M')
-+            {
-+                v *= 1024 * 1024; end++;
-+            }
-+            if (*end == '\0' && v > 0 && v <= 256UL * 1024 * 1024)
-+            {
-+                s = v < ORX_WASI_THREAD_STACK_MIN ? ORX_WASI_THREAD_STACK_MIN : (size_t)v;
-+            }
-+        }
-+        size = (s + 15) & ~(size_t)15;
-+    }
-+    return size;
-+}
-+
-+/* platform/hosted's hooks (SysWasmHost.hpp): the stack of a thread the interpreter
-+   creates, whatever it asks for, and the start of the host's signals */
-+size_t orxWasmThreadStackSize(size_t requested)
-+{
-+    (void)requested;
-+    return orxWasiThreadStack();
-+}
-+
-+void orxWasmStartSignals(void)
-+{
-+    orxWasiStartSignals();
-+}
-+
-+/* Whether the Java stack of the thread that runs this code is running low
-+   (SysWasmHost.hpp): Endive's frames live there, so a deep nesting would end in
-+   the JVM's StackOverflowError; the interpreter asks this every few levels and
-+   raises Error 11 instead (host/.../StackProbe.java). */
-+RXJ_IMPORT(stack_low)
-+int rxj_stack_low(void);
-+
-+int orxWasmNativeStackLow(void)
-+{
-+    return rxj_stack_low();
-+}
-diff --git a/common/platform/java/orx_wasi_hosted.cpp b/common/platform/java/orx_wasi_hosted.cpp
-new file mode 100644
-index 0000000..266f92c
---- /dev/null
-+++ b/common/platform/java/orx_wasi_hosted.cpp
++++ b/common/platform/java/SysHostedJava.cpp
 @@ -0,0 +1,44 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
@@ -1515,7 +1260,7 @@ index 0000000..266f92c
 +   system nothing, which is Unix's way.
 +
 +   The objects are platform/hosted's own (windowsHostFileNames(), windowsHostShell()); how their
-+   names reach WASI is in orx_wasi_fs.c. */
++   names reach WASI is in SysFileCallsJava.cpp. */
 +#include "SysFileSystemHosted.hpp"
 +#include "SystemCommandsHosted.hpp"
 +
@@ -1542,12 +1287,12 @@ index 0000000..266f92c
 +{
 +    return orx_wasi_windows() ? "\r\n" : NULL;
 +}
-diff --git a/common/platform/java/orx_wasi_libc.c b/common/platform/java/orx_wasi_libc.c
+diff --git a/common/platform/java/SysSocketDefinitionsJava.h b/common/platform/java/SysSocketDefinitionsJava.h
 new file mode 100644
-index 0000000..bd110d5
+index 0000000..9bb713b
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_libc.c
-@@ -0,0 +1,118 @@
++++ b/common/platform/java/SysSocketDefinitionsJava.h
+@@ -0,0 +1,86 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
 +/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
@@ -1558,120 +1303,88 @@ index 0000000..bd110d5
 +/* https://www.oorexx.org/license.html                                        */
 +/*                                                                            */
 +/*----------------------------------------------------------------------------*/
-+/* The JVM host's answers to the weak functions of common/platform/wasi/
-+   orx_wasi_stubs.c: the initial directory and local time. */
-+#include <stdlib.h>
-+#include <unistd.h>
-+/* WASI starts every program in "/": start it where the launcher says it was run (PWD,
-+   as WASI knows it: on a Windows host /c/dir, which is not a name of Windows', so it is
-+   not left in the environment there). */
-+int orx_wasi_chdir_wasi(const char *);
-+int orx_wasi_windows(void);
-+void orx_wasi_initial_directory(void)
-+{
-+    const char *pwd = getenv("PWD");
-+    if (pwd != NULL && pwd[0] == '/') (void)orx_wasi_chdir_wasi(pwd);
-+    if (orx_wasi_windows()) unsetenv("PWD");
-+}
-+
-+/* Local time: wasi-libc has no time zones (its localtime() is gmtime()), so the
-+   zone comes from the launcher (host/.../TimeZones.java), which reads TZ as the
-+   C library does natively, the JVM's default zone when it is unset. These replace
-+   wasi-libc's localtime, localtime_r, mktime, tzset and tzname: TIME(), DATE(),
-+   the streams' and RexxUtil's file times, everything that asks for local time. */
-+#include <stdint.h>
-+#include <stdlib.h>
-+#include <string.h>
-+#include <time.h>
-+#define RXJ_IMPORT(name) __attribute__((import_module("rexxjvm"), import_name(#name)))
-+RXJ_IMPORT(tz_offset)
-+int64_t rxj_tz_offset(int64_t seconds, const char *tz);
-+RXJ_IMPORT(tz_name)
-+int rxj_tz_name(const char *tz, int daylight, char *buf, int size);
-+
-+static char orx_tz_names[2][64] = { "UTC", "UTC" };
-+char *tzname[2] = { orx_tz_names[0], orx_tz_names[1] };
-+
-+void tzset(void)
-+{
-+    const char *tz = getenv("TZ");
-+    for (int i = 0; i < 2; i++)
-+        if (!rxj_tz_name(tz, i, orx_tz_names[i], sizeof(orx_tz_names[i])))
-+            strcpy(orx_tz_names[i], "UTC");
-+}
-+
-+/* the offset east of UTC at t, in seconds, and whether DST is in effect then */
-+static long orx_tz_at(time_t t, int *dst)
-+{
-+    int64_t r = rxj_tz_offset((int64_t)t, getenv("TZ"));
-+    *dst = (int)(r & 1);
-+    return (long)(r >> 1);   /* r = offset * 2 + dst, the offset may be negative */
-+}
-+
-+struct tm *localtime_r(const time_t *t, struct tm *tm)
-+{
-+    int dst;
-+    long offset = orx_tz_at(*t, &dst);
-+    time_t local = *t + offset;
-+    if (gmtime_r(&local, tm) == NULL) return NULL;
-+    tm->tm_isdst = dst;
-+    /* tm_gmtoff (wasi-libc's __tm_gmtoff), as natively: with HAVE_TM_GMTOFF,
-+       which CMake finds in wasi-libc's struct tm, TIME('O') reads it */
-+    tm->__tm_gmtoff = (int)offset;
-+    return tm;
-+}
-+
-+struct tm *localtime(const time_t *t)
-+{
-+    static _Thread_local struct tm tm;
-+    return localtime_r(t, &tm);
-+}
-+
-+/* days from 1970-01-01 to y-m-d of the proleptic Gregorian calendar (m 1..12) */
-+static int64_t orx_days(int64_t y, int64_t m, int64_t d)
-+{
-+    y -= m <= 2;
-+    int64_t era = (y >= 0 ? y : y - 399) / 400;
-+    int64_t yoe = y - era * 400;
-+    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-+    return era * 146097 + doe - 719468;
-+}
-+
-+/* the fields as if they were UTC, normalized as mktime() does (any may be out of range) */
-+static int64_t orx_fields_seconds(const struct tm *tm)
-+{
-+    int64_t mon = tm->tm_mon, y = (int64_t)tm->tm_year + 1900 + mon / 12;
-+    mon %= 12;
-+    if (mon < 0) { mon += 12; y--; }
-+    return orx_days(y, mon + 1, 1) * 86400 + ((int64_t)tm->tm_mday - 1) * 86400
-+         + (int64_t)tm->tm_hour * 3600 + (int64_t)tm->tm_min * 60 + tm->tm_sec;
-+}
-+
-+time_t mktime(struct tm *tm)
-+{
-+    int64_t local = orx_fields_seconds(tm);
-+    /* the offsets a day before and after: the two candidates around a transition */
-+    int d0, d1, dst;
-+    long o0 = orx_tz_at((time_t)(local - 86400), &d0);
-+    long o1 = orx_tz_at((time_t)(local + 86400), &d1);
-+    time_t t0 = (time_t)(local - o0), t1 = (time_t)(local - o1), t;
-+    int ok0 = orx_tz_at(t0, &dst) == o0, ok1 = orx_tz_at(t1, &dst) == o1;
-+    if (ok0 && ok1 && t0 != t1)       /* repeated hour: tm_isdst chooses, else standard time, as glibc */
-+        t = tm->tm_isdst > 0 ? (d0 ? t0 : t1) : (d0 ? t1 : t0);
-+    else if (ok0 || ok1)
-+        t = ok0 ? t0 : t1;
-+    else                              /* skipped hour: as glibc, the time after the gap */
-+        t = t0;
-+    if (localtime_r(&t, tm) == NULL) return (time_t)-1;
-+    return t;
-+}
-diff --git a/common/platform/java/orx_wasi_net.c b/common/platform/java/orx_wasi_net.c
++/* Socket constants wasi-libc defines only for WASI preview 2 and 3 (its
++   __header_sys_socket.h): for rxsock and SysSocketsJava.cpp, Linux's values.
++   SOL_SOCKET, SO_TYPE, SOCK_*, AF_*, SHUT_* and MSG_PEEK are wasi-libc's. */
++#ifndef SysSocketDefinitionsJava_Included
++#define SysSocketDefinitionsJava_Included
++#include <sys/socket.h>
++#ifndef SO_DEBUG
++#define SO_DEBUG        1
++#endif
++#ifndef SO_REUSEADDR
++#define SO_REUSEADDR    2
++#define SO_ERROR        4
++#define SO_SNDBUF       7
++#define SO_RCVBUF       8
++#define SO_KEEPALIVE    9
++#endif
++#ifndef SO_DONTROUTE
++#define SO_DONTROUTE    5
++#endif
++#ifndef SO_BROADCAST
++#define SO_BROADCAST    6
++#endif
++#ifndef SO_OOBINLINE
++#define SO_OOBINLINE    10
++#endif
++#ifndef SO_LINGER
++#define SO_LINGER       13
++#endif
++#ifndef SO_REUSEPORT
++#define SO_REUSEPORT    15
++#endif
++#ifndef SO_RCVLOWAT
++#define SO_RCVLOWAT     18
++#define SO_SNDLOWAT     19
++#endif
++#ifndef SO_RCVTIMEO
++#define SO_RCVTIMEO     66
++#define SO_SNDTIMEO     67
++#endif
++#ifndef MSG_OOB
++#define MSG_OOB         0x0001
++#endif
++#ifndef MSG_DONTROUTE
++#define MSG_DONTROUTE   0x0004
++#endif
++#ifndef MSG_DONTWAIT
++#define MSG_DONTWAIT    0x0040
++#endif
++#ifndef SOMAXCONN
++#define SOMAXCONN       128
++#endif
++#ifndef SOCK_RAW
++#define SOCK_RAW        3
++#endif
++/* errno values rxsock names (its table of error names) that WASI lacks:
++   Linux's numbers, above WASI's (0 to 76) */
++#include <errno.h>
++#ifndef ESOCKTNOSUPPORT
++#define ESOCKTNOSUPPORT 94
++#endif
++#ifndef EPFNOSUPPORT
++#define EPFNOSUPPORT    96
++#endif
++#ifndef ESHUTDOWN
++#define ESHUTDOWN       108
++#endif
++#ifndef ETOOMANYREFS
++#define ETOOMANYREFS    109
++#endif
++#ifndef EHOSTDOWN
++#define EHOSTDOWN       112
++#endif
++#ifndef IPPROTO_TCP
++#define IPPROTO_TCP     6
++#endif
++#endif
+diff --git a/common/platform/java/SysSocketsJava.cpp b/common/platform/java/SysSocketsJava.cpp
 new file mode 100644
-index 0000000..f6e86e2
+index 0000000..8a3c537
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_net.c
-@@ -0,0 +1,681 @@
++++ b/common/platform/java/SysSocketsJava.cpp
+@@ -0,0 +1,686 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
 +/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
@@ -1684,7 +1397,7 @@ index 0000000..f6e86e2
 +/*----------------------------------------------------------------------------*/
 +/*
 + * IPv4 sockets for rxsock under WASI preview 1, which has none (see
-+ * orx_wasi_net.h), through the Java launcher (import module "rexxjvm").
++ * SysWasiSockets.h), through the Java launcher (import module "rexxjvm").
 + *
 + * The launcher keeps the channels; this side keeps what rxsock expects to set
 + * and read back as on a native system: the socket's type, blocking mode and
@@ -1703,7 +1416,7 @@ index 0000000..f6e86e2
 +#include <unistd.h>
 +#include <sys/types.h>
 +#include <sys/socket.h>
-+#include "orx_wasi_sockdefs.h"
++#include "SysSocketDefinitionsJava.h"
 +#include <sys/select.h>
 +#include <sys/ioctl.h>
 +#include <sys/time.h>
@@ -1711,6 +1424,9 @@ index 0000000..f6e86e2
 +#include <netinet/tcp.h>
 +#include <arpa/inet.h>
 +#include <netdb.h>
++
++extern "C"
++{
 +
 +#define ORX_WASI_SOCKET_BASE 0x10000
 +#define MAX_SOCKETS 4096
@@ -2353,11 +2069,141 @@ index 0000000..f6e86e2
 +    strcpy(buf, name);
 +    return 0;
 +}
-diff --git a/common/platform/java/orx_wasi_net.h b/common/platform/java/orx_wasi_net.h
++
++} // extern "C"
+diff --git a/common/platform/java/SysWasiCompatJava.cpp b/common/platform/java/SysWasiCompatJava.cpp
 new file mode 100644
-index 0000000..d6e3ffb
+index 0000000..eee502f
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_net.h
++++ b/common/platform/java/SysWasiCompatJava.cpp
+@@ -0,0 +1,122 @@
++/*----------------------------------------------------------------------------*/
++/*                                                                            */
++/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
++/*                                                                            */
++/* This program and the accompanying materials are made available under       */
++/* the terms of the Common Public License v1.0 which accompanies this         */
++/* distribution. A copy is also available at the following address:           */
++/* https://www.oorexx.org/license.html                                        */
++/*                                                                            */
++/*----------------------------------------------------------------------------*/
++/* The JVM host's answers to the weak functions of common/platform/wasi/
++   SysWasiCompat.cpp: the initial directory and local time. */
++#include <stdlib.h>
++#include <unistd.h>
++#include <stdint.h>
++#include <string.h>
++#include <time.h>
++
++extern "C"
++{
++/* WASI starts every program in "/": start it where the launcher says it was run (PWD,
++   as WASI knows it: on a Windows host /c/dir, which is not a name of Windows', so it is
++   not left in the environment there). */
++int orx_wasi_chdir_wasi(const char *);
++int orx_wasi_windows(void);
++void orx_wasi_initial_directory(void)
++{
++    const char *pwd = getenv("PWD");
++    if (pwd != NULL && pwd[0] == '/') (void)orx_wasi_chdir_wasi(pwd);
++    if (orx_wasi_windows()) unsetenv("PWD");
++}
++
++/* Local time: wasi-libc has no time zones (its localtime() is gmtime()), so the
++   zone comes from the launcher (host/.../TimeZones.java), which reads TZ as the
++   C library does natively, the JVM's default zone when it is unset. These replace
++   wasi-libc's localtime, localtime_r, mktime, tzset and tzname: TIME(), DATE(),
++   the streams' and RexxUtil's file times, everything that asks for local time. */
++#define RXJ_IMPORT(name) __attribute__((import_module("rexxjvm"), import_name(#name)))
++RXJ_IMPORT(tz_offset)
++int64_t rxj_tz_offset(int64_t seconds, const char *tz);
++RXJ_IMPORT(tz_name)
++int rxj_tz_name(const char *tz, int daylight, char *buf, int size);
++
++static char orx_tz_names[2][64] = { "UTC", "UTC" };
++char *tzname[2] = { orx_tz_names[0], orx_tz_names[1] };
++
++void tzset(void)
++{
++    const char *tz = getenv("TZ");
++    for (int i = 0; i < 2; i++)
++        if (!rxj_tz_name(tz, i, orx_tz_names[i], sizeof(orx_tz_names[i])))
++            strcpy(orx_tz_names[i], "UTC");
++}
++
++/* the offset east of UTC at t, in seconds, and whether DST is in effect then */
++static long orx_tz_at(time_t t, int *dst)
++{
++    int64_t r = rxj_tz_offset((int64_t)t, getenv("TZ"));
++    *dst = (int)(r & 1);
++    return (long)(r >> 1);   /* r = offset * 2 + dst, the offset may be negative */
++}
++
++struct tm *localtime_r(const time_t *t, struct tm *tm)
++{
++    int dst;
++    long offset = orx_tz_at(*t, &dst);
++    time_t local = *t + offset;
++    if (gmtime_r(&local, tm) == NULL) return NULL;
++    tm->tm_isdst = dst;
++    /* tm_gmtoff (wasi-libc's __tm_gmtoff), as natively: with HAVE_TM_GMTOFF,
++       which CMake finds in wasi-libc's struct tm, TIME('O') reads it */
++    tm->__tm_gmtoff = (int)offset;
++    return tm;
++}
++
++struct tm *localtime(const time_t *t)
++{
++    static _Thread_local struct tm tm;
++    return localtime_r(t, &tm);
++}
++
++/* days from 1970-01-01 to y-m-d of the proleptic Gregorian calendar (m 1..12) */
++static int64_t orx_days(int64_t y, int64_t m, int64_t d)
++{
++    y -= m <= 2;
++    int64_t era = (y >= 0 ? y : y - 399) / 400;
++    int64_t yoe = y - era * 400;
++    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
++    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++    return era * 146097 + doe - 719468;
++}
++
++/* the fields as if they were UTC, normalized as mktime() does (any may be out of range) */
++static int64_t orx_fields_seconds(const struct tm *tm)
++{
++    int64_t mon = tm->tm_mon, y = (int64_t)tm->tm_year + 1900 + mon / 12;
++    mon %= 12;
++    if (mon < 0) { mon += 12; y--; }
++    return orx_days(y, mon + 1, 1) * 86400 + ((int64_t)tm->tm_mday - 1) * 86400
++         + (int64_t)tm->tm_hour * 3600 + (int64_t)tm->tm_min * 60 + tm->tm_sec;
++}
++
++time_t mktime(struct tm *tm)
++{
++    int64_t local = orx_fields_seconds(tm);
++    /* the offsets a day before and after: the two candidates around a transition */
++    int d0, d1, dst;
++    long o0 = orx_tz_at((time_t)(local - 86400), &d0);
++    long o1 = orx_tz_at((time_t)(local + 86400), &d1);
++    time_t t0 = (time_t)(local - o0), t1 = (time_t)(local - o1), t;
++    int ok0 = orx_tz_at(t0, &dst) == o0, ok1 = orx_tz_at(t1, &dst) == o1;
++    if (ok0 && ok1 && t0 != t1)       /* repeated hour: tm_isdst chooses, else standard time, as glibc */
++        t = tm->tm_isdst > 0 ? (d0 ? t0 : t1) : (d0 ? t1 : t0);
++    else if (ok0 || ok1)
++        t = ok0 ? t0 : t1;
++    else                              /* skipped hour: as glibc, the time after the gap */
++        t = t0;
++    if (localtime_r(&t, tm) == NULL) return (time_t)-1;
++    return t;
++}
++
++} // extern "C"
+diff --git a/common/platform/java/SysWasiSockets.h b/common/platform/java/SysWasiSockets.h
+new file mode 100644
+index 0000000..9720347
+--- /dev/null
++++ b/common/platform/java/SysWasiSockets.h
 @@ -0,0 +1,87 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
@@ -2371,7 +2217,7 @@ index 0000000..d6e3ffb
 +/*----------------------------------------------------------------------------*/
 +/*
 + * IPv4 sockets for rxsock under WASI preview 1, which has none: the calls
-+ * rxsock makes are redirected to orx_wasi_net.c, which does them through the
++ * rxsock makes are redirected to SysSocketsJava.cpp, which does them through the
 + * Java launcher (java.nio). Included only by rxsock's two sources, under
 + * __wasi__: close() and ioctl() here mean a socket's.
 + *
@@ -2382,11 +2228,11 @@ index 0000000..d6e3ffb
 + * The system headers come first, so that their declarations keep their names
 + * and only the calls after this point are redirected.
 + */
-+#ifndef ORX_WASI_NET_H
-+#define ORX_WASI_NET_H
++#ifndef SysWasiSockets_Included
++#define SysWasiSockets_Included
 +#include <sys/types.h>
 +#include <sys/socket.h>
-+#include "orx_wasi_sockdefs.h"
++#include "SysSocketDefinitionsJava.h"
 +#include <sys/select.h>
 +#include <sys/ioctl.h>
 +#include <sys/time.h>
@@ -2446,12 +2292,12 @@ index 0000000..d6e3ffb
 +#define gethostbyaddr(a, l, t)        orx_wasi_gethostbyaddr(a, l, t)
 +#define gethostname(b, l)             orx_wasi_gethostname(b, l)
 +#endif
-diff --git a/common/platform/java/orx_wasi_sockdefs.h b/common/platform/java/orx_wasi_sockdefs.h
+diff --git a/common/platform/java/SysWasmHostJava.cpp b/common/platform/java/SysWasmHostJava.cpp
 new file mode 100644
-index 0000000..cf3248b
+index 0000000..1c6e57f
 --- /dev/null
-+++ b/common/platform/java/orx_wasi_sockdefs.h
-@@ -0,0 +1,86 @@
++++ b/common/platform/java/SysWasmHostJava.cpp
+@@ -0,0 +1,263 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
 +/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
@@ -2462,87 +2308,264 @@ index 0000000..cf3248b
 +/* https://www.oorexx.org/license.html                                        */
 +/*                                                                            */
 +/*----------------------------------------------------------------------------*/
-+/* Socket constants wasi-libc defines only for WASI preview 2 and 3 (its
-+   __header_sys_socket.h): for rxsock and orx_wasi_net.c, Linux's values.
-+   SOL_SOCKET, SO_TYPE, SOCK_*, AF_*, SHUT_* and MSG_PEEK are wasi-libc's. */
-+#ifndef ORX_WASI_SOCKDEFS_H
-+#define ORX_WASI_SOCKDEFS_H
-+#include <sys/socket.h>
-+#ifndef SO_DEBUG
-+#define SO_DEBUG        1
-+#endif
-+#ifndef SO_REUSEADDR
-+#define SO_REUSEADDR    2
-+#define SO_ERROR        4
-+#define SO_SNDBUF       7
-+#define SO_RCVBUF       8
-+#define SO_KEEPALIVE    9
-+#endif
-+#ifndef SO_DONTROUTE
-+#define SO_DONTROUTE    5
-+#endif
-+#ifndef SO_BROADCAST
-+#define SO_BROADCAST    6
-+#endif
-+#ifndef SO_OOBINLINE
-+#define SO_OOBINLINE    10
-+#endif
-+#ifndef SO_LINGER
-+#define SO_LINGER       13
-+#endif
-+#ifndef SO_REUSEPORT
-+#define SO_REUSEPORT    15
-+#endif
-+#ifndef SO_RCVLOWAT
-+#define SO_RCVLOWAT     18
-+#define SO_SNDLOWAT     19
-+#endif
-+#ifndef SO_RCVTIMEO
-+#define SO_RCVTIMEO     66
-+#define SO_SNDTIMEO     67
-+#endif
-+#ifndef MSG_OOB
-+#define MSG_OOB         0x0001
-+#endif
-+#ifndef MSG_DONTROUTE
-+#define MSG_DONTROUTE   0x0004
-+#endif
-+#ifndef MSG_DONTWAIT
-+#define MSG_DONTWAIT    0x0040
-+#endif
-+#ifndef SOMAXCONN
-+#define SOMAXCONN       128
-+#endif
-+#ifndef SOCK_RAW
-+#define SOCK_RAW        3
-+#endif
-+/* errno values rxsock names (its table of error names) that WASI lacks:
-+   Linux's numbers, above WASI's (0 to 76) */
-+#include <errno.h>
-+#ifndef ESOCKTNOSUPPORT
-+#define ESOCKTNOSUPPORT 94
-+#endif
-+#ifndef EPFNOSUPPORT
-+#define EPFNOSUPPORT    96
-+#endif
-+#ifndef ESHUTDOWN
-+#define ESHUTDOWN       108
-+#endif
-+#ifndef ETOOMANYREFS
-+#define ETOOMANYREFS    109
-+#endif
-+#ifndef EHOSTDOWN
-+#define EHOSTDOWN       112
-+#endif
-+#ifndef IPPROTO_TCP
-+#define IPPROTO_TCP     6
-+#endif
-+#endif
-diff --git a/rexxapi/common/platform/java/SysHostConnection.cpp b/rexxapi/common/platform/java/SysHostConnection.cpp
++/*
++ * The host functions of SysWasmHost.hpp (weak symbols in the interpreter),
++ * defined for the JVM (ORX_WASM_HOST=java): each one calls a function the
++ * Java launcher gives the module (import module "rexxjvm").
++ *
++ * External commands run as processes of the JVM's host (ProcessBuilder);
++ * .RexxInfo~executable and ~libraryPath come from the launcher.
++ * Below them, the real process ids, and the connections to the Rexx API
++ * server shared between processes.
++ * The contract (arguments, flags, return values) is SysWasmHost.hpp's.
++ */
++
++#include <stddef.h>
++#include <sys/types.h>
++#include <pthread.h>
++#include <stdlib.h>
++
++extern "C"
++{
++
++#define RXJ_IMPORT(name) __attribute__((import_module("rexxjvm"), import_name(#name)))
++
++RXJ_IMPORT(command_run)
++int rxj_command_run(char **argv, char **envp, const char *cwd,
++                    const char *input, int inputLength, int flags);
++RXJ_IMPORT(command_result_length)
++int rxj_command_result_length(int which);
++RXJ_IMPORT(command_result_copy)
++void rxj_command_result_copy(int which, char *buf);
++RXJ_IMPORT(executable_path)
++int rxj_executable_path(char *buf, int size);
++RXJ_IMPORT(library_directory)
++int rxj_library_directory(char *buf, int size);
++RXJ_IMPORT(process_id)
++int rxj_process_id(int parent);
++RXJ_IMPORT(api_available)
++int rxj_api_available(void);
++RXJ_IMPORT(api_connect)
++int rxj_api_connect(const char *service);
++RXJ_IMPORT(api_listen)
++int rxj_api_listen(const char *service);
++RXJ_IMPORT(api_accept)
++int rxj_api_accept(int handle);
++RXJ_IMPORT(api_read)
++int rxj_api_read(int handle, void *buf, int size);
++RXJ_IMPORT(api_write)
++int rxj_api_write(int handle, const void *buf, int size);
++RXJ_IMPORT(api_close)
++void rxj_api_close(int handle);
++RXJ_IMPORT(api_start_server)
++int rxj_api_start_server(void);
++RXJ_IMPORT(signal_wait)
++int rxj_signal_wait(int last);
++RXJ_IMPORT(host_info)
++int rxj_host_info(const char *key, char *buf, int size);
++
++int orxWasmCommandRun(char **argv, char **envp, const char *cwd,
++                      const char *input, int inputLength, int flags)
++{
++    return rxj_command_run(argv, envp, cwd, input, inputLength, flags);
++}
++
++int orxWasmCommandResultLength(int which)
++{
++    return rxj_command_result_length(which);
++}
++
++void orxWasmCommandResultCopy(int which, char *buf)
++{
++    rxj_command_result_copy(which, buf);
++}
++
++int orxWasmExecutablePath(char *buf, int size)
++{
++    return rxj_executable_path(buf, size);
++}
++
++int orxWasmLibraryDirectory(char *buf, int size)
++{
++    return rxj_library_directory(buf, size);
++}
++
++/* SysVersion() and wasmsystem.cls (SysWasmHost.hpp): "sysversion" what native ooRexx
++   says on the JVM's system, "runtime" Endive, "runtimeversion" its version,
++   "hostversion" the JVM's (Host.java, hostInfo) */
++int orxWasmHostInfo(const char *key, char *buf, int size)
++{
++    return rxj_host_info(key, buf, size);
++}
++
++/* PARSE SOURCE and .RexxInfo~platform: who runs the interpreter. This module
++   imports the JVM host's functions (rexxj), so it runs nowhere else. */
++const char *orxWasmPlatformName(void)
++{
++    return "JAVA";
++}
++
++/* The real process ids (libwasi-emulated-getpid's getpid() is a constant:
++   every process would be the same session of the shared API server). */
++pid_t getpid(void)
++{
++    static pid_t pid = 0;
++    if (pid == 0)
++    {
++        pid = (pid_t)rxj_process_id(0);
++    }
++    return pid;
++}
++
++pid_t getppid(void)
++{
++    return (pid_t)rxj_process_id(1);
++}
++
++/* The shared Rexx API server's connections (rexxapi/common/platform/java/
++   SysJavaConnection.hpp), over the launcher's Unix domain sockets. */
++int orxWasiApiAvailable(void) { return rxj_api_available(); }
++int orxWasiApiConnect(const char *service) { return rxj_api_connect(service); }
++int orxWasiApiListen(const char *service) { return rxj_api_listen(service); }
++int orxWasiApiAccept(int handle) { return rxj_api_accept(handle); }
++long orxWasiApiRead(int handle, void *buf, size_t size)
++{
++    return rxj_api_read(handle, buf, size > 0x40000000 ? 0x40000000 : (int)size);
++}
++long orxWasiApiWrite(int handle, const void *buf, size_t size)
++{
++    return rxj_api_write(handle, buf, (int)size);
++}
++void orxWasiApiClose(int handle) { rxj_api_close(handle); }
++int orxWasiApiStartServer(void) { return rxj_api_start_server(); }
++
++/* The host's signals (SystemInterpreter.cpp's hook, called when the
++   interpreter starts): a thread that waits in the launcher for the next
++   SIGINT, SIGTERM or SIGHUP it gets and posts it as natively, with the
++   interpreter's orxWasmSignal() (a HALT in every activity, sleeps ended).
++   Calling the export from a thread of the JVM's own would have no stack or
++   thread-local storage of its own in the module: this is a thread of the
++   program. rxj_signal_wait() returns -1 when the launcher gives no signals
++   (a tool, or a JVM without sun.misc.Signal): the thread ends. It is told what
++   the last signal did: 1 a HALT posted, 0 the previous HALT still unseen by the
++   program, -1 none yet; with 0 the launcher ends the process as the signal's
++   default action would (a program that does not see its HALTs is hung: a
++   second SIGTERM or Ctrl-C ends it; natively only SIGKILL would). */
++int orxWasmSignal(int sig);
++
++static void *orx_wasi_signal_thread(void *unused)
++{
++    (void)unused;
++    int last = -1;
++    for (;;)
++    {
++        int sig = rxj_signal_wait(last);
++        if (sig < 0)
++        {
++            return NULL;
++        }
++        last = orxWasmSignal(sig);
++    }
++}
++
++void orxWasiStartSignals(void)
++{
++    static int started = 0;
++    if (started)
++    {
++        return;
++    }
++    started = 1;
++    pthread_t t;
++    if (pthread_create(&t, NULL, orx_wasi_signal_thread, NULL) == 0)
++    {
++        pthread_detach(t);
++    }
++}
++
++/* The C stack of the threads the interpreter creates (activities: START,
++   REPLY, early reply of a method) and of the threads that run Rexx for Java
++   (orx_wasi_embed.cpp's workers). Natively a new activity gets the stack size
++   of the thread that creates it, 8 MB natively, which Linux only
++   reserves; under WASI pthread_create takes it with malloc from the linear
++   memory, and Chicory backs every page of it with Java heap as soon as the
++   memory grows: 8 MB per live thread, and at most ~240 threads in the 2 GB
++   the module may have. A Rexx call level takes ~80 bytes of this stack under
++   WASI (~370 natively: Chicory's frames are on the Java stack), so 512 KB
++   gives a thread ~5,900 levels of Rexx recursion (natively ~22,500 with
++   8 MB; ooRexx's suite expects at least 5,000 on any thread, CALL.testGroup,
++   #2106: 256 KB, the default until r13514, gave ~2,660) and room for ~4,000
++   live threads (BSF4ooRexx's rgf_multithreading has 2,601 live at once in
++   its heavier case).
++   Rexx recursion is checked against the stack (Activity::checkStackSpace,
++   error 11), so running out of it is an ordinary error. REXXJVM_THREADSTACK overrides the default: bytes, or
++   with a K or M suffix (1M, 2M); at least 128K, at most 256M (the
++   launcher sets it from -Drexxjvm.threadstack, RunWasm.java). The main
++   thread has 2 MB (-z stack-size, wasm-wasi.cmake): with 8 MB its ~104,000 levels could exhaust
++   the Java stack under them (256 MB, Run.STACK) before error 11. */
++#define ORX_WASI_THREAD_STACK_DEFAULT (512 * 1024)
++#define ORX_WASI_THREAD_STACK_MIN     (128 * 1024)
++
++size_t orxWasiThreadStack(void)
++{
++    static size_t size = 0;
++    if (size == 0)
++    {
++        size_t s = ORX_WASI_THREAD_STACK_DEFAULT;
++        const char *e = getenv("REXXJVM_THREADSTACK");
++        if (e != NULL && *e != '\0')
++        {
++            char *end;
++            unsigned long v = strtoul(e, &end, 10);
++            if (*end == 'k' || *end == 'K')
++            {
++                v *= 1024; end++;
++            }
++            else if (*end == 'm' || *end == 'M')
++            {
++                v *= 1024 * 1024; end++;
++            }
++            if (*end == '\0' && v > 0 && v <= 256UL * 1024 * 1024)
++            {
++                s = v < ORX_WASI_THREAD_STACK_MIN ? ORX_WASI_THREAD_STACK_MIN : (size_t)v;
++            }
++        }
++        size = (s + 15) & ~(size_t)15;
++    }
++    return size;
++}
++
++/* platform/hosted's hooks (SysWasmHost.hpp): the stack of a thread the interpreter
++   creates, whatever it asks for, and the start of the host's signals */
++size_t orxWasmThreadStackSize(size_t requested)
++{
++    (void)requested;
++    return orxWasiThreadStack();
++}
++
++void orxWasmStartSignals(void)
++{
++    orxWasiStartSignals();
++}
++
++/* Whether the Java stack of the thread that runs this code is running low
++   (SysWasmHost.hpp): Endive's frames live there, so a deep nesting would end in
++   the JVM's StackOverflowError; the interpreter asks this every few levels and
++   raises Error 11 instead (host/.../StackProbe.java). */
++RXJ_IMPORT(stack_low)
++int rxj_stack_low(void);
++
++int orxWasmNativeStackLow(void)
++{
++    return rxj_stack_low();
++}
++
++} // extern "C"
+diff --git a/rexxapi/common/platform/java/SysJavaConnection.cpp b/rexxapi/common/platform/java/SysJavaConnection.cpp
 new file mode 100644
-index 0000000..950905a
+index 0000000..6e82123
 --- /dev/null
-+++ b/rexxapi/common/platform/java/SysHostConnection.cpp
++++ b/rexxapi/common/platform/java/SysJavaConnection.cpp
 @@ -0,0 +1,201 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
@@ -2555,10 +2578,10 @@ index 0000000..950905a
 +/*                                                                            */
 +/*----------------------------------------------------------------------------*/
 +/**
-+ * WASI: connections to the shared Rexx API server; see SysHostConnection.hpp.
++ * WASI: connections to the shared Rexx API server; see SysJavaConnection.hpp.
 + */
 +
-+#include "SysHostConnection.hpp"
++#include "SysJavaConnection.hpp"
 +#include "APIServer.hpp"
 +#include "oorexxapi.h"
 +#include <stdio.h>
@@ -2569,7 +2592,7 @@ index 0000000..950905a
 + * carries none, versions that speak another protocol would meet: the name
 + * keeps them apart).
 + */
-+const char *SysHostConnection::serviceName()
++const char *SysJavaConnection::serviceName()
 +{
 +    static char name[64] = "";
 +    if (name[0] == '\0')
@@ -2580,7 +2603,7 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostConnection::connect()
++bool SysJavaConnection::connect()
 +{
 +    handle = orxWasiApiConnect(serviceName());
 +    errcode = handle < 0 ? CSERROR_OPEN_FAILED : CSERROR_OK;
@@ -2588,7 +2611,7 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostConnection::read(void *buf, size_t bufsize, size_t *bytesread)
++bool SysJavaConnection::read(void *buf, size_t bufsize, size_t *bytesread)
 +{
 +    long actual = handle < 0 ? -1 : orxWasiApiRead(handle, buf, bufsize);
 +    if (actual < 0)
@@ -2602,7 +2625,7 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostConnection::write(void *buf, size_t bufsize, size_t *byteswritten)
++bool SysJavaConnection::write(void *buf, size_t bufsize, size_t *byteswritten)
 +{
 +    long actual = handle < 0 ? -1 : orxWasiApiWrite(handle, buf, bufsize);
 +    if (actual < 0)
@@ -2616,7 +2639,7 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostConnection::write(void *buf, size_t bufsize, void *buf2, size_t buf2size, size_t *byteswritten)
++bool SysJavaConnection::write(void *buf, size_t bufsize, void *buf2, size_t buf2size, size_t *byteswritten)
 +{
 +    size_t first = 0, second = 0;
 +    if (!write(buf, bufsize, &first))
@@ -2632,7 +2655,7 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostConnection::disconnect()
++bool SysJavaConnection::disconnect()
 +{
 +    if (handle >= 0)
 +    {
@@ -2643,15 +2666,15 @@ index 0000000..950905a
 +}
 +
 +
-+bool SysHostServerConnectionManager::bind()
++bool SysJavaServerConnectionManager::bind()
 +{
-+    handle = orxWasiApiListen(SysHostConnection::serviceName());
++    handle = orxWasiApiListen(SysJavaConnection::serviceName());
 +    errcode = handle < 0 ? CSERROR_OPEN_FAILED : CSERROR_OK;
 +    return handle >= 0;
 +}
 +
 +
-+ApiConnection *SysHostServerConnectionManager::acceptConnection()
++ApiConnection *SysJavaServerConnectionManager::acceptConnection()
 +{
 +    int client = handle < 0 ? -1 : orxWasiApiAccept(handle);
 +    if (client < 0)
@@ -2660,11 +2683,11 @@ index 0000000..950905a
 +        return NULL;
 +    }
 +    errcode = CSERROR_OK;
-+    return new SysHostConnection(client);
++    return new SysJavaConnection(client);
 +}
 +
 +
-+bool SysHostServerConnectionManager::disconnect()
++bool SysJavaServerConnectionManager::disconnect()
 +{
 +    if (handle >= 0)
 +    {
@@ -2681,7 +2704,7 @@ index 0000000..950905a
 + */
 +int orxWasiRxapiMain()
 +{
-+    SysHostServerConnectionManager *c = new SysHostServerConnectionManager();
++    SysJavaServerConnectionManager *c = new SysJavaServerConnectionManager();
 +    if (!c->bind())
 +    {
 +        delete c;
@@ -2725,7 +2748,7 @@ index 0000000..950905a
 +
 +    ApiConnection *connect() override
 +    {
-+        SysHostConnection *connection = new SysHostConnection();
++        SysJavaConnection *connection = new SysJavaConnection();
 +        if (!connection->connect())
 +        {
 +            delete connection;
@@ -2745,11 +2768,11 @@ index 0000000..950905a
 +    static JavaApiDaemon daemon;
 +    return &daemon;
 +}
-diff --git a/rexxapi/common/platform/java/SysHostConnection.hpp b/rexxapi/common/platform/java/SysHostConnection.hpp
+diff --git a/rexxapi/common/platform/java/SysJavaConnection.hpp b/rexxapi/common/platform/java/SysJavaConnection.hpp
 new file mode 100644
-index 0000000..e1784f8
+index 0000000..f540b06
 --- /dev/null
-+++ b/rexxapi/common/platform/java/SysHostConnection.hpp
++++ b/rexxapi/common/platform/java/SysJavaConnection.hpp
 @@ -0,0 +1,77 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
@@ -2772,8 +2795,8 @@ index 0000000..e1784f8
 + * fallback from the start.
 + */
 +
-+#ifndef SysHostConnection_Included
-+#define SysHostConnection_Included
++#ifndef SysJavaConnection_Included
++#define SysJavaConnection_Included
 +
 +#include "ServiceMessage.hpp"
 +#include <stddef.h>
@@ -2794,11 +2817,11 @@ index 0000000..e1784f8
 +}
 +
 +
-+class SysHostConnection : public ApiConnection
++class SysJavaConnection : public ApiConnection
 +{
 +public:
-+    inline SysHostConnection(int h = -1) : handle(h), ApiConnection() { }
-+    inline ~SysHostConnection() { disconnect(); }
++    inline SysJavaConnection(int h = -1) : handle(h), ApiConnection() { }
++    inline ~SysJavaConnection() { disconnect(); }
 +
 +    static const char *serviceName();
 +    bool connect();
@@ -2813,11 +2836,11 @@ index 0000000..e1784f8
 +};
 +
 +
-+class SysHostServerConnectionManager : public ServerConnectionManager
++class SysJavaServerConnectionManager : public ServerConnectionManager
 +{
 +public:
-+    inline SysHostServerConnectionManager() : handle(-1) { }
-+    inline ~SysHostServerConnectionManager() { disconnect(); }
++    inline SysJavaServerConnectionManager() : handle(-1) { }
++    inline ~SysJavaServerConnectionManager() { disconnect(); }
 +
 +    bool bind();
 +    ApiConnection *acceptConnection() override;

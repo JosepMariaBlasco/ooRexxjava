@@ -5,7 +5,7 @@ Subject: [PATCH 2/3] wasi-rxsock: rxsock's sockets from the host under WASI
 
 WASI preview 1 has no sockets. Under __wasi__, rxsock.cpp and
 rxsockfn.cpp take their socket calls from a header of the WASI host
-(orx_wasi_net.h, on the build's include path), which gives them over
+(SysWasiSockets.h, on the build's include path), which gives them over
 the host's own connections; and an address family read from or
 written to a stem keeps AF_INET's native number, 2 (wasi-libc's is 1,
 which socket.cls reads as AF_LOCAL). Nothing changes for any other
@@ -16,7 +16,7 @@ build.
  2 files changed, 25 insertions(+)
 
 diff --git a/extensions/rxsock/rxsock.cpp b/extensions/rxsock/rxsock.cpp
-index 42af2e7..dda385d 100644
+index 42af2e7..5180799 100644
 --- a/extensions/rxsock/rxsock.cpp
 +++ b/extensions/rxsock/rxsock.cpp
 @@ -93,6 +93,12 @@
@@ -25,8 +25,8 @@ index 42af2e7..dda385d 100644
  
 +#if defined(__wasi__)
 +// WASI preview 1 has no sockets: the calls below are the host's
-+// (its orx_wasi_net.h, on the build's include path)
-+#include "orx_wasi_net.h"
++// (its SysWasiSockets.h, on the build's include path)
++#include "SysWasiSockets.h"
 +#endif
 +
  /*-/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\/\-*/
@@ -61,7 +61,7 @@ index 42af2e7..dda385d 100644
      /*---------------------------------------------------------------
       * set port
 diff --git a/extensions/rxsock/rxsockfn.cpp b/extensions/rxsock/rxsockfn.cpp
-index 267e8a0..34e9653 100644
+index 267e8a0..a52344d 100644
 --- a/extensions/rxsock/rxsockfn.cpp
 +++ b/extensions/rxsock/rxsockfn.cpp
 @@ -105,6 +105,12 @@
@@ -70,8 +70,8 @@ index 267e8a0..34e9653 100644
  
 +#if defined(__wasi__)
 +// WASI preview 1 has no sockets: the calls below are the host's
-+// (its orx_wasi_net.h, on the build's include path)
-+#include "orx_wasi_net.h"
++// (its SysWasiSockets.h, on the build's include path)
++#include "SysWasiSockets.h"
 +#endif
 +
  /*------------------------------------------------------------------

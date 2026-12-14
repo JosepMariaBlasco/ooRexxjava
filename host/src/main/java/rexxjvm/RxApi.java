@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The Rexx API server shared between processes (the WASI patch's {@code SysHostConnection}):
+ * The Rexx API server shared between processes ({@code SysJavaConnection}, rexxapi/common/platform/java):
  * stream connections over Unix domain sockets, one per interpreter version and user, in
  * {@code java.io.tmpdir}, that only the user can open (as {@code rxapi}'s); the daemon is
  * this launcher run as {@code rexx --orx-wasm-rxapi}, detached. Unix domain sockets came in

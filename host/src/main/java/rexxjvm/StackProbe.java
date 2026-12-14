@@ -2,7 +2,7 @@ package rexxjvm;
 
 /**
  * Whether the calling thread's Java stack is running low: the answer to
- * {@code orxWasmNativeStackLow()} (SysWasmHost.hpp, common/platform/java/orx_wasi_host.c).
+ * {@code orxWasmNativeStackLow()} (SysWasmHost.hpp, common/platform/java/SysWasmHostJava.cpp).
  *
  * <p>Endive's frames live on the Java stack of the thread that runs the module, so a
  * deep enough nesting (a parenthesised expression, a long recursion) ends in a

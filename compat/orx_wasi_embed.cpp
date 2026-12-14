@@ -38,7 +38,7 @@ RXJ_IMPORT(embed_home)      void rxj_embed_home(int id, int instance);
 }
 
 /* linear memory has no guard page: every thread we create gets an explicit stack, the
-   size of the interpreter's other threads (orx_wasi_host.c, orxWasiThreadStack); Rexx
+   size of the interpreter's other threads (SysWasmHostJava.cpp, orxWasiThreadStack); Rexx
    recursion is checked against it (error 11) */
 extern "C" size_t orxWasiThreadStack(void);
 
@@ -348,7 +348,7 @@ RXJ_EXPORT(orx_embed_run) char *orx_embed_run(int instance, int mode, const char
 
 /* The tools this host adds to the interpreter's binary (rexx --orx-wasm-TOOL), through
    platform/hosted's weak hook (RexxTools.cpp): the shared Rexx API server (JAVA's
-   SysHostConnection.cpp) and the embedded mode above. A build may add more with a hook
+   SysJavaConnection.cpp) and the embedded mode above. A build may add more with a hook
    of its own, orxWasiExtraTool() (build-test.sh: the test suite's tools). */
 int orxWasiRxapiMain();
 extern "C" bool orxWasiExtraTool(const char *tool, int argc, char **argv, int *rc) __attribute__((weak));

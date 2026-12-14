@@ -1,6 +1,6 @@
 #!/bin/bash
 # SIGINT, SIGTERM and SIGHUP raise HALT in the running program, as natively
-# (Host.installSignals, common/platform/java/orx_wasi_host.c's signal thread):
+# (Host.installSignals, common/platform/java/SysWasmHostJava.cpp's signal thread):
 #   ./tests/halt.sh [DIST]   (DIST: a built dist/, default ../oorexx-jvm/dist)
 # Expected: "HALT result=4 quick=1" three times, then Error 4.1 and status 252; then
 # a program that never sees its HALT: alive after one SIGTERM (as natively), ended by a

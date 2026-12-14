@@ -1,5 +1,5 @@
 #!/bin/bash
-# The local time zone under rexxj (compat/orx_wasi_stubs.c, host/.../TimeZones.java):
+# The local time zone under rexxj (common/platform/java/SysWasiCompatJava.cpp, host/.../TimeZones.java):
 # tz.rex under native rexx and under rexxj, with several TZ, must print the same.
 #   tests/timezone/run.sh DIST [NATIVE_REXX]
 # NATIVE_REXX: native ooRexx's rexx (default /usr/local/bin/rexx, where its .deb puts it); without it, nothing to compare.

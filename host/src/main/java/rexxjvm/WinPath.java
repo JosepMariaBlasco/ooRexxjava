@@ -7,7 +7,7 @@ import java.util.Locale;
  * Windows paths as WASI has them. WASI has no drives: on Windows, Run preopens each
  * drive's root as a directory of the module's file system, as in MSYS and Git Bash:
  * {@code C:\Users\x} is {@code /c/Users/x}. The interpreter itself has Windows names
- * (common/platform/java/orx_wasi_fs.c turns them into WASI's and back); the launcher meets WASI's
+ * (common/platform/java/SysFileCallsJava.cpp turns them into WASI's and back); the launcher meets WASI's
  * form only where a name reaches it through WASI: the paths of the host functions
  * (FileSys), a command's directory (Host) and PWD (Run). Elsewhere every method gives
  * its argument back.

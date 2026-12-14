@@ -30,8 +30,8 @@ C=$HERE/compat
 [ -x "$WORK/dist/rexxj" ] || { echo "build first: ./build.sh $WORK" >&2; exit 1; }
 # trunk's WASI options for the JVM host (cmake/wasm-wasi.cmake, ORX_WASM_HOST=java)
 WASI=$SRC/common/platform/wasi
-FLAGS=(--target=wasm32-wasip1-threads -pthread -O2 -isystem "$WASI" -include "$WASI/orx_wasi_compat.h"
-       -include "$SRC/common/platform/java/orx_wasi_fs.h"
+FLAGS=(--target=wasm32-wasip1-threads -pthread -O2 -isystem "$WASI" -include "$WASI/SysWasiCompat.h"
+       -include "$SRC/common/platform/java/SysFileCallsJava.h"
        -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false
        -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN
        -DHAVE_CONFIG_H -DOPSYS_WASI -DORX_WASM -DWASI -D_GNU_SOURCE

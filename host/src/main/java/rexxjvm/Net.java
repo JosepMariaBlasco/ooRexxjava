@@ -35,20 +35,20 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * IPv4 sockets for rxsock ({@code common/platform/java/orx_wasi_net.c}, which says how): WASI preview 1
+ * IPv4 sockets for rxsock ({@code common/platform/java/SysSocketsJava.cpp}, which says how): WASI preview 1
  * has none. Every socket is a non-blocking java.nio channel; blocking calls wait on a
  * selector of the socket's own, with the socket's timeout. A stream socket becomes a
  * client (connect) or a server (listen) when it is used; bind only remembers the address
  * until then. Addresses are IPv4, as host-order ints. Functions return a count, a handle
- * or 0, or a negative error code (orx_wasi_net.c maps it to errno).
+ * or 0, or a negative error code (SysSocketsJava.cpp maps it to errno).
  */
 final class Net {
-    // error codes (negated), as orx_wasi_net.c maps them
+    // error codes (negated), as SysSocketsJava.cpp maps them
     static final int EBADF = 1, EAGAIN = 2, ECONNREFUSED = 3, EADDRINUSE = 4, EADDRNOTAVAIL = 5,
         ETIMEDOUT = 6, ENOTCONN = 7, ECONNRESET = 8, EPIPE = 9, EHOSTUNREACH = 10, ENETUNREACH = 11,
         EINVAL = 12, EIO = 13, EACCES = 14, EISCONN = 15, EOPNOTSUPP = 16;
 
-    // orx_wasi_net.c's option codes
+    // SysSocketsJava.cpp's option codes
     static final int O_REUSEADDR = 1, O_KEEPALIVE = 2, O_RCVBUF = 3, O_SNDBUF = 4, O_LINGER = 5,
         O_BROADCAST = 6, O_OOBINLINE = 7, O_NODELAY = 8;
 
@@ -214,7 +214,7 @@ final class Net {
         }
     }
 
-    /** opt, value: as orx_wasi_net.c remembers them; applied now if the channel exists, else when it does. */
+    /** opt, value: as SysSocketsJava.cpp remembers them; applied now if the channel exists, else when it does. */
     static int setopt(int h, int opt, int v) {
         Sock s = socks.get(h);
         if (s == null) return -EBADF;
