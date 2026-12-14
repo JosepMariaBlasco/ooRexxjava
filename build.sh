@@ -85,7 +85,7 @@ mkdir -p dist && cp build/bin/rexx dist/rexx.wasm && cp build/bin/rexx.img dist/
 # the Rexx side of the embedded native packages (::requires "rxregexp.cls"),
 # and the extensions written in Rexx alone
 for f in rxregexp/rxregexp.cls rxsock/socket.cls rxsock/streamsocket.cls rxsock/mime.cls rxsock/smtp.cls json/json.cls yaml/yaml.cls logicalwrapper/logicalwrapper.cls \
-         dateparser/dateparser.cls csvStream/csvStream.cls checksum/checksum.cls; do
+         dateparser/dateparser.cls csvStream/csvStream.cls checksum/checksum.cls rxftp/rxftp.cls; do
   cp "oorexx/extensions/$f" dist/
 done
 # wasmsystem.cls (since r14009: the build and the host of a WebAssembly ooRexx)
