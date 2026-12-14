@@ -1,0 +1,51 @@
+source                | JAVA COMMAND /tmp/probes/wasm-rexxutil-probe.rex
+SysVersion            | Linux 6.18.44-fc-v1607
+SysUtilVersion        | 5.3.0
+SysLinVer             !! 43.1 Could not find routine "SYSLINVER".                                   
+SysLinVer             !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PID   | 4402
+SysQueryProcess PPID  | 4401
+SysQueryProcess TID   !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess TID   !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PGID  | 1
+SysQueryProcess PPRIO | 0
+SysQueryProcess PTIME | CPU_Time Summary:  0:00:00:114  Kernel:  0:00:00:000  User:  0:00:00:114
+SysQueryProcess PMEM  | Max_Memory_RSS: 0
+SysQueryProcess RMEM  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess RMEM  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PSWAPS| Memory_swaps: 0
+SysSetPriority 0,0    | 29
+SysSetPriority 0,5    | 29
+SysFork               | -1
+SysWait               | 0
+*** ERROR: Creating pipe: Not supported
+SysCreatePipe         | 
+*** ERROR: Creating pipe: Not supported
+SysCreatePipe write/re!! 88.907 Argument 1 must be in the range -2147483648 to 2147483647; found "".  
+SysCreatePipe write/re!! 44.1 No data returned from function "PP".                                  
+SysGetErrorText 2     | No such file or directory
+SysGetErrorText 13    | Permission denied
+SysGetMessage         | Error: Message not found
+SysGetMessageX        | Error: Message not found
+SysFormatMessage      | a %1 b
+SysSleep 0.2          | 0.2
+SysGetKey noecho      | FF
+SysCls                | -1
+SysTempFileName       | /tmp/probes/orx266.tmp
+SysSearchPath PATH sh | /usr/bin/sh
+SysMkDir/SysRmDir     | 0 0
+SysFile set/get time  | 0 2020-01-02 03:04:06
+SysIsFileLink         | 1 0
+SysFileTree attrs     | 5 12/14/26   3:19p        4096  drwxr-xr-x  /tmp/probes/java
+event sem (unnamed)   | 1 0 0 0 121 0
+event sem (named)     !! 88.907 Argument 1 must be in the range 0 to 4294967295; found "".            
+event sem (named)     !! 44.1 No data returned from function "PP".                                  
+mutex sem (unnamed)   | 1 0 0 0
+macrospace            | 0 B 42 0
+SysLoadFuncs          | [0] [0]
+SysDumpVariables      | 0 1 0
+RxFuncAdd rxunixsys   | 0
+loadLibrary rxunixsys | 1
+value env HOME        | /tmp/ct
+userid()              | claude
+time zone offset      | 0

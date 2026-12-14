@@ -1,0 +1,36 @@
+source      | WindowsNT COMMAND D:\w\program\tests\probe\address.rex
+platform    | WindowsNT
+SysVersion  | Windows 10.0.26100
+address()   | CMD
+dirSep      | \   pathSep | ;   caseSens | 0
+roots       | 2 C:\
+system echo | rc 0 out 1 err 0 hello
+plain
+plain echo  | rc 0
+address SYSTEM  | rc 0 out 0 err 0                                                             
+    29 *-*     address sh 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address sh      | FAILURE rc 30 true                                                                  
+    29 *-*     address bash 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address bash    | FAILURE rc 30 true                                                                  
+address CMD     | rc 0 out 0 err 0                                                             
+address PATH    | rc 0 out 0 err 0                                                             
+    29 *-*     address FETCH 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address FETCH   | FAILURE rc 30 true                                                                  
+    29 *-*     address DOM 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address DOM     | FAILURE rc 30 true                                                                  
+    29 *-*     address JS 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address JS      | FAILURE rc 30 true                                                                  
+    29 *-*     address NOSUCH 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address NOSUCH  | FAILURE rc 30 true                                                                  

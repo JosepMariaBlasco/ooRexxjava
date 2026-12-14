@@ -1,0 +1,55 @@
+source                | WindowsNT COMMAND D:\w\program\tests\probe\rexxutil-core.rex
+SysVersion            | Windows 10.0.26100
+SysUtilVersion        | 5.3.0
+SysLinVer             !! 43.1 Could not find routine "SYSLINVER".                                   
+SysLinVer             !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PID   | 8232
+SysQueryProcess PPID  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess PPID  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess TID   | 1656
+SysQueryProcess PGID  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess PGID  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PPRIO | UNKNOWN
+SysQueryProcess PTIME | Create: 2026/12/14 15:27:04:451  Kernel: 0:00:00:015  User: 0:00:00:000
+SysQueryProcess PMEM  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess PMEM  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess RMEM  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess RMEM  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PSWAPS!! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess PSWAPS!! 44.1 No data returned from function "PP".                                  
+SysSetPriority 0,0    | 0
+SysSetPriority 0,5    | 87
+SysFork               !! 43.1 Could not find routine "SYSFORK".                                     
+SysFork               !! 44.1 No data returned from function "PP".                                  
+SysWait               !! 43.1 Could not find routine "SYSWAIT".                                     
+SysWait               !! 44.1 No data returned from function "PP".                                  
+SysCreatePipe         !! 43.1 Could not find routine "SYSCREATEPIPE".                               
+SysCreatePipe         !! 44.1 No data returned from function "PP".                                  
+SysCreatePipe write/re!! 43.1 Could not find routine "SYSCREATEPIPE".                               
+SysCreatePipe write/re!! 44.1 No data returned from function "PP".                                  
+SysGetErrorText 2     | The system cannot find the file specified.
+SysGetErrorText 13    | The data is invalid.
+SysGetMessage         !! 43.1 Could not find routine "SYSGETMESSAGE".                               
+SysGetMessage         !! 44.1 No data returned from function "PP".                                  
+SysGetMessageX        !! 43.1 Could not find routine "SYSGETMESSAGEX".                              
+SysGetMessageX        !! 44.1 No data returned from function "PP".                                  
+SysFormatMessage      | a %1 b
+SysSleep 0.2          | 0.2
+SysCls                | 6
+SysTempFileName       | D:\w\program\tests\probe\orx421.tmp
+SysSearchPath PATH sh | 
+SysMkDir/SysRmDir     | 0 0
+SysFile set/get time  | 0 2020-01-02 03:04:06
+SysIsFileLink         | 0 0
+SysFileTree attrs     | 0 F.1
+event sem (unnamed)   | 1 0 0 0 258 0
+event sem (named)     | 1 1 0
+mutex sem (unnamed)   | 1 0 0 0
+macrospace            | 0 B 42 0
+SysLoadFuncs          | [0] [0]
+SysDumpVariables      | 0 1 0
+RxFuncAdd rxunixsys   | 1
+loadLibrary rxunixsys | 0
+value env HOME        | C:\Users\runneradmin
+userid()              | runneradmin
+time zone offset      | 0

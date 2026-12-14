@@ -1,0 +1,18 @@
+source      | JAVA COMMAND D:\a\ooRexxjava\ooRexxjava\tests\probe\address.rex
+platform    | JAVA
+SysVersion  | Windows 10.0.26100
+address()   | CMD
+dirSep      | \   pathSep | ;   caseSens | 0
+roots       | 2 C:\
+system echo | rc 0 out 1 err 0 hello
+plain
+plain echo  | rc 0
+address SYSTEM  | rc 0 out 0 err 0                                                             
+address sh      | rc 0 out 0 err 0                                                             
+address bash    | rc 0 out 0 err 0                                                             
+address CMD     | rc 0 out 0 err 0                                                             
+address PATH    | rc 0 out 0 err 0                                                             
+address FETCH   | FAILURE rc 30 true                                                                  
+address DOM     | FAILURE rc 30 true                                                                  
+address JS      | FAILURE rc 30 true                                                                  
+address NOSUCH  | FAILURE rc 30 true                                                                  

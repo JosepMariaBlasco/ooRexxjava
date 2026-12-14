@@ -1,0 +1,33 @@
+source      | JAVA COMMAND /tmp/probes/wasm-address-probe.rex
+platform    | JAVA
+SysVersion  | Linux 6.18.44-fc-v1607
+address()   | sh
+dirSep      | /   pathSep | :   caseSens | 1
+roots       | 1 /
+system echo | rc 0 out 1 err 0 hello
+plain
+plain echo  | rc 0
+address SYSTEM  | rc 0 out 0 err 0                                                             
+address sh      | rc 0 out 0 err 0                                                             
+address bash    | rc 0 out 0 err 0                                                             
+    28 *-*     address CMD 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address CMD     | FAILURE rc 30 true                                                                  
+address PATH    | rc 0 out 0 err 0                                                             
+    28 *-*     address FETCH 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address FETCH   | FAILURE rc 30 true                                                                  
+    28 *-*     address DOM 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address DOM     | FAILURE rc 30 true                                                                  
+    28 *-*     address JS 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address JS      | FAILURE rc 30 true                                                                  
+    28 *-*     address NOSUCH 'true' with output stem o. error stem e.
+       >>>       "true"
+       +++       "RC(30)"
+address NOSUCH  | FAILURE rc 30 true                                                                  

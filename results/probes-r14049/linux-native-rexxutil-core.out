@@ -1,0 +1,47 @@
+source                | LINUX COMMAND /tmp/probes/wasm-rexxutil-probe.rex
+SysVersion            | Linux 6.18.44-fc-v1607
+SysUtilVersion        | 5.3.0
+SysLinVer             | Linux 6.18.44-fc-v1607
+SysQueryProcess PID   | 4302
+SysQueryProcess PPID  | 4301
+SysQueryProcess TID   !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess TID   !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PGID  | 4301
+SysQueryProcess PPRIO | 0
+SysQueryProcess PTIME | CPU_Time Summary:  0:00:00:008  Kernel:  0:00:00:000  User:  0:00:00:008
+SysQueryProcess PMEM  | Max_Memory_RSS: 9720
+SysQueryProcess RMEM  !! 40.1 External routine "SYSQUERYPROCESS" failed.                            
+SysQueryProcess RMEM  !! 44.1 No data returned from function "PP".                                  
+SysQueryProcess PSWAPS| Memory_swaps: 0
+SysSetPriority 0,0    | 0
+SysSetPriority 0,5    | 13
+SysFork               | 4304
+SysWait               | 0
+SysCreatePipe         | 4 5
+SysCreatePipe write/re| 7 8
+SysGetErrorText 2     | No such file or directory
+SysGetErrorText 13    | Permission denied
+SysGetMessage         | Error: Message not found
+SysGetMessageX        | Error: Message not found
+SysFormatMessage      | a %1 b
+SysSleep 0.2          | 0.2
+SysGetKey noecho      | 
+TERM environment variable not set.
+SysCls                | 256
+SysTempFileName       | /tmp/probes/orx433.tmp
+SysSearchPath PATH sh | /usr/bin/sh
+SysMkDir/SysRmDir     | 0 0
+SysFile set/get time  | 0 2020-01-02 03:04:06
+SysIsFileLink         | 1 0
+SysFileTree attrs     | 2 12/14/26   3:19p        4096  drwxrwxr-x  /tmp/probes/scratch-native-wasm-rexxutil-probe
+event sem (unnamed)   | 1 0 0 0 121 0
+event sem (named)     | 1 1 0
+mutex sem (unnamed)   | 1 0 0 0
+macrospace            | 0 B 42 0
+SysLoadFuncs          | [0] [0]
+SysDumpVariables      | 0 1 0
+RxFuncAdd rxunixsys   | 0
+loadLibrary rxunixsys | 1
+value env HOME        | /tmp/ct
+userid()              | claude
+time zone offset      | 0
