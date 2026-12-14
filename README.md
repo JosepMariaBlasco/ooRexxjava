@@ -894,6 +894,15 @@ On trunk r14049 (14/12/2026), with the series in trunk (r14046-r14049) and r1404
 r14039), SysFileTree still does; besides ooSockets' (no result: not in `JAVA`), `File`'s
 fsutil test, `ADDRESS`'s UNC current directory (Endive #357) and `SysSleep`.
 
+On trunk r14069 (14/12/2026) with the series `0001-wasi-user` and `0002-wasi-java-samefile`
+(r14065's `orxWasmCaseSensitive()` and `orxWasmSameFile()` for the JVM host): Linux **433
+of 452** (`suite-jvm-r14069-server.csv`, test/trunk r14070; the 19 are ooSockets').
+Windows **428 of 448** (run 49393684969, `suite-jvm-r14069-windows-java25.csv`): `File`
+passes now (its fsutil test); besides ooSockets', `ADDRESS` (UNC, Endive #357) and
+`SysSleep`. oorexxwasm's `tests/windows/mixed-slashes.rex` and `sysfiletree-dirs.rex`
+give under JAVA native's output line for line (runs 49393656440, 49393667446 against
+49393680760).
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").
