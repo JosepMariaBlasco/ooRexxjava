@@ -80,6 +80,7 @@ final class Host {
      *                   and release (Linux: os.version is uname -r; others: uname -sr)
      *   runtime         "Endive"; runtimeversion its version (its jar's pom.properties)
      *   hostversion     the JVM's (java.version): PARSE SOURCE says JAVA
+ *   user            user(): the JVM's user, for getpwuid()/getpwnam() (USERID())
      * put() answers 0 for an empty answer too: the interpreter then says uname()'s.
      */
     static String hostInfo(String key) {
@@ -88,8 +89,21 @@ final class Host {
             case "runtime": return "Endive";
             case "runtimeversion": return EndiveVersion.VALUE;
             case "hostversion": return System.getProperty("java.version");
+            case "user": return user();
             default: return null;
         }
+    }
+
+    /**
+     * The user the JVM runs as, for getpwuid() and getpwnam() (USERID(), "~"): "name\nhome\nshell",
+     * as Emscripten's build gives Node's os.userInfo(). The shell is $SHELL, else /bin/sh.
+     */
+    static String user() {
+        String name = System.getProperty("user.name", ""), home = System.getProperty("user.home", "");
+        if (name.isEmpty() || name.indexOf('\n') >= 0 || home.indexOf('\n') >= 0) return null;
+        if (WinPath.WINDOWS) home = WinPath.toGuest(home);
+        String shell = System.getenv("SHELL");
+        return name + "\n" + home + "\n" + (shell == null || shell.isEmpty() ? "/bin/sh" : shell);
     }
 
     /** Computed on first use only (VER and uname start a process). */
