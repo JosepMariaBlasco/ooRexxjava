@@ -22,7 +22,7 @@ fi
 # export: applying it again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=14015
+OOREXX_REV=14049
 # the export is marked with its revision and the series it carries: another series is
 # a fresh export, and a fresh build tree (its toolchain file may have changed)
 MARK="$OOREXX_REV $(sha256sum < "$HERE/patches/SHA256SUMS" | cut -c1-16)"
@@ -30,7 +30,11 @@ if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$MARK" ]; then
   rm -rf oorexx oorexx.tmp build
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   # the series for ooRexx's trunk (patches/, scripts/series-repo.sh), in order
-  for p in "$HERE"/patches/[0-9]*.patch; do (cd oorexx.tmp && patch -p1 -s < "$p"); done
+  # (none since r14049: the first series, wasi-build to wasi-java-embedded, is r14046-r14049)
+  for p in "$HERE"/patches/[0-9]*.patch; do
+    [ -e "$p" ] || continue
+    (cd oorexx.tmp && patch -p1 -s < "$p")
+  done
   echo "$MARK" > oorexx.tmp/.svn-rev && mv oorexx.tmp oorexx
 fi
 # JAVA is trunk's WASI build with the JVM as its host (-DORX_WASM_HOST=java, patches/0003:
@@ -81,7 +85,7 @@ mkdir -p dist && cp build/bin/rexx dist/rexx.wasm && cp build/bin/rexx.img dist/
 # the Rexx side of the embedded native packages (::requires "rxregexp.cls"),
 # and the extensions written in Rexx alone
 for f in rxregexp/rxregexp.cls rxsock/socket.cls rxsock/streamsocket.cls rxsock/mime.cls rxsock/smtp.cls json/json.cls yaml/yaml.cls logicalwrapper/logicalwrapper.cls \
-         dateparser/dateparser.cls csvStream/csvStream.cls; do
+         dateparser/dateparser.cls csvStream/csvStream.cls checksum/checksum.cls; do
   cp "oorexx/extensions/$f" dist/
 done
 # wasmsystem.cls (since r14009: the build and the host of a WebAssembly ooRexx)

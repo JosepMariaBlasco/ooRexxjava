@@ -878,6 +878,15 @@ Windows **426 of 448** (run 49116143927, `suite-jvm-r14015-windows-java25.csv`):
 ooSockets', DateTime (RFE #894), `File`'s fsutil test, `ADDRESS`'s UNC current directory
 (Endive #357) and `SysSleep`; SysFileTree and RexxInfo pass.
 
+On trunk r14044 (14/12/2026; test/trunk r14041), the series applied unchanged: r14024 and
+r14032 add `checksum.cls` (`.Checksum`, CRC-32; native side `rxchecksum`, embedded in
+every WebAssembly build; `build.sh` copies the class to `dist/`); r14036 and r14039 have
+`DateTime`'s locale start of week ask Windows' registry with `reg query` (under `JAVA`
+and `NODE` too when the separator is `\`) and fall back to the default instead of
+raising; bug fixes #2226-#2232 and ooSockets' revocation steps. Linux **431 of 450**,
+26,055 tests (`suite-jvm-r14044-server.csv`): checksum's group passes (63 tests); the 19
+are ooSockets' (`Online` is new). native-unchanged.py UNCHANGED (43 targets, 296 units).
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").
@@ -889,7 +898,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | The series for ooRexx's trunk (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`), applied by `build.sh` on a fresh export of trunk (r14015, our base; r14009 or later, our minimum, for `wasmsystem.cls`). Worked on as git commits: `scripts/series-repo.sh` makes the repository, `scripts/series-export.sh` writes the series back; `scripts/native-unchanged.py` (oorexxwasm's, with `platform/wasi` and `platform/java` among the port's directories) checks that native builds get the same input. Today `0001-wasi-build.patch`, the WASI build in trunk (`cmake/wasi-sdk-p1-threads.cmake`, the toolchain file, which was ours until 13/12/2026; `cmake/wasm-wasi.cmake`; `common/platform/wasi/`, what wasi-libc lacks, which was `compat/`'s): on its own a `rexx.wasm` that imports only WASI and runs in any WASI runtime with threads (wasmtime 40), in UTC, with no commands; `0002-wasi-rxsock.patch`, rxsock's sockets from the host under WASI (until 13/12/2026 `0001-wasi.patch`, then `0001-wasi-rxsock.patch`; the same change); `0003-wasi-java-host.patch`, the JVM as the WASI build's host, `-DORX_WASM_HOST=java` (`common/platform/java/`: the host functions, the launcher's file system calls, local time, sockets, `platform/hosted`'s answers; `rexxapi/common/platform/java/SysJavaConnection`, the shared API server; all of it was `compat/`'s and `platform/java/`'s until 13/12/2026): trunk alone then builds `JAVA`'s interpreter, which this repository's launcher runs; and `0004-wasi-java-embedded.patch`, the embedded mode (`rexx --orx-wasm-embedded`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`, until 14/12/2026 `compat/orx_wasi_embed.cpp`) and a weak hook for it in `RexxTools.cpp`, `orxWasmEmbeddedMain()`. Since 14/12/2026 trunk's files are named as ooRexx names its own (`SysWasiCompat.h`, `SysWasmHostJava.cpp`, `SysJavaConnection.cpp`...; they were `orx_wasi_*`) and the host's are C++, with C linkage where they replace libc's functions or take the launcher's imports. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 14/12/2026:** the first series is trunk's r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
