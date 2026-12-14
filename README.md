@@ -887,6 +887,13 @@ raising; bug fixes #2226-#2232 and ooSockets' revocation steps. Linux **431 of 4
 26,055 tests (`suite-jvm-r14044-server.csv`): checksum's group passes (63 tests); the 19
 are ooSockets' (`Online` is new). native-unchanged.py UNCHANGED (43 targets, 296 units).
 
+On trunk r14049 (14/12/2026), with the series in trunk (r14046-r14049) and r14045
+(SysFileTree on a host on Windows: the directory part as written): Linux **431 of 450**
+(`suite-jvm-r14049-server.csv`, test/trunk r14041), as on r14044. Windows **427 of 448**
+(run 49270424288, `suite-jvm-r14049-windows-java25.csv`): DateTime passes now (r14036,
+r14039), SysFileTree still does; besides ooSockets' (no result: not in `JAVA`), `File`'s
+fsutil test, `ADDRESS`'s UNC current directory (Endive #357) and `SysSleep`.
+
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
 per thread").
