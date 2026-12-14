@@ -592,14 +592,16 @@ jint JNICALL JNI_GetCreatedJavaVMs(JavaVM **vms, jsize size, jsize *count)
     return JNI_OK;
 }
 
-int orxWasiStartDispatcher(void);   /* compat/orx_wasi_embed.cpp */
+/* trunk's utilities/rexx/platform/java/RexxEmbeddedJava.cpp, in rexx's command only
+   (weak: rexximage links this file too, and never asks for the JVM) */
+int orxWasiStartDispatcher(void) __attribute__((weak));
 
 jint JNICALL JNI_CreateJavaVM(JavaVM **pvm, void **penv, void *args)
 {
     (void)args;
     /* Java may now call native methods implemented in the module from any of its
        threads: those that are not wasm threads enter through the dispatcher */
-    orxWasiStartDispatcher();
+    if (orxWasiStartDispatcher != NULL) orxWasiStartDispatcher();
     *pvm = orx_jni_vm();
     return AttachCurrentThread(*pvm, penv, NULL);
 }

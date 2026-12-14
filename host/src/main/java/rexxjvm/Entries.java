@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * A run's foreign entries: Java threads that are not wasm threads running code of the
  * module (a call of the embedded mode, a native method called on any Java thread).
  *
- * <p>The module's dispatcher thread ({@code compat/orx_wasi_embed.cpp}) waits in
+ * <p>The module's dispatcher thread (trunk's
+ * {@code utilities/rexx/platform/java/RexxEmbeddedJava.cpp}, patches/0004) waits in
  * {@code embed_next} for a request, and creates a pthread for it; thread-spawn hands
  * that pthread to the Java thread that asked ({@link #handover}), which runs it itself
  * ({@link Run#runOn}); its start routine calls {@code embed_run}, which runs the request's

@@ -22,8 +22,8 @@ import java.util.concurrent.*;
  * }</pre>
  *
  * <p>{@link #start()} runs the module as {@code rexx --orx-wasm-embedded}
- * ({@code compat/orx_wasi_embed.cpp}): its main thread starts a dispatcher thread
- * and waits until {@link #close()}. Every call enters the module on the calling Java
+ * (trunk's {@code utilities/rexx/platform/java/RexxEmbeddedJava.cpp}, patches/0004):
+ * its main thread starts a dispatcher thread and waits until {@link #close()}. Every call enters the module on the calling Java
  * thread: the dispatcher creates a pthread, and thread-spawn hands it to the caller,
  * which runs it on its own Java thread ({@link #enter}); the pthread attaches to the
  * interpreter instance, runs the code and detaches. Each interpreter instance lives
@@ -324,7 +324,7 @@ public final class Rexx implements AutoCloseable {
         return l;
     }
 
-    // ---- string lists in linear memory (see orx_wasi_embed.cpp) ----
+    // ---- string lists in linear memory (see RexxEmbeddedJava.cpp) ----
 
     static int writeList(Instance inst, List<String> l) {
         byte[][] bs = new byte[l.size()][];

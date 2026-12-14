@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
 Date: Mon, 14 Dec 2026 07:24:44 +0100
-Subject: [PATCH 3/3] wasi-java-host: the JVM as the WASI build's host
+Subject: [PATCH 3/4] wasi-java-host: the JVM as the WASI build's host
  (ORX_WASM_HOST=java)
 
 -DORX_WASM_HOST=java makes the WASI build the one a Java launcher runs on
@@ -24,7 +24,9 @@ common/platform/java (import module "rexxjvm"):
 - SysHostedJava.cpp: JAVA's answers to platform/hosted (on a Windows
   host, Windows' names and shell);
 - rexxapi/common/platform/java/SysJavaConnection: the API server shared
-  between processes, over the host's connections.
+  between processes, over the host's connections; in librexx, as Node's
+  (the client's daemon and rexx --orx-wasm-rxapi, orxWasmRxapiMain, are
+  weak symbols there).
 
 The host's sources are C++; what replaces libc's or the interpreter's
 weak functions, and the launcher's imports, have C linkage.
@@ -35,7 +37,7 @@ main thread's C stack is 2 MB: its Rexx levels also nest on the
 launcher's Java stack, and error 11 must come before that runs out.
 Nothing changes for any other build.
 ---
- CMakeLists.txt                                |  32 +-
+ CMakeLists.txt                                |  34 +-
  cmake/wasm-wasi.cmake                         |  26 +-
  common/platform/java/SysFileCallsJava.cpp     | 997 ++++++++++++++++++
  common/platform/java/SysFileCallsJava.h       |  62 ++
@@ -46,8 +48,8 @@ Nothing changes for any other build.
  common/platform/java/SysWasiSockets.h         |  87 ++
  common/platform/java/SysWasmHostJava.cpp      | 263 +++++
  .../platform/java/SysJavaConnection.cpp       | 201 ++++
- .../platform/java/SysJavaConnection.hpp       |  77 ++
- 12 files changed, 2680 insertions(+), 3 deletions(-)
+ .../platform/java/SysJavaConnection.hpp       |  81 ++
+ 12 files changed, 2686 insertions(+), 3 deletions(-)
  create mode 100644 common/platform/java/SysFileCallsJava.cpp
  create mode 100644 common/platform/java/SysFileCallsJava.h
  create mode 100644 common/platform/java/SysHostedJava.cpp
@@ -60,21 +62,10 @@ Nothing changes for any other build.
  create mode 100644 rexxapi/common/platform/java/SysJavaConnection.hpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 4abc80b..9c8f39f 100644
+index 4abc80b..37e6852 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -737,6 +737,10 @@ elseif (ORX_WASM AND DEFINED ORX_WASM_REXXAPI_SOURCES)
-    # a WebAssembly build may give its own (a host without sockets has no
-    # use for SysCSStream.cpp and may not compile it)
-    set (platform_rexxapi_sources ${ORX_WASM_REXXAPI_SOURCES})
-+elseif (ORX_WASM_HOST STREQUAL "java")
-+   # the API server shared between processes, over the JVM host's connections
-+   set (platform_rexxapi_sources
-+            ${build_rexxapi_common_dir}/platform/java/SysJavaConnection.cpp)
- elseif (ORX_WASI)
-    # WASI preview 1 has no sockets: the API server is used in-process
-    # (SysLoopbackConnection), unless the host has a daemon (orxWasmApiDaemon)
-@@ -1069,7 +1073,7 @@ if (ORX_WASM)
+@@ -1069,7 +1069,7 @@ if (ORX_WASM)
                # wasmsystem.cls's native side, in every WebAssembly build
                ${build_extensions_dir}/platform/wasm/rxwasmsys/rxwasmsys.cpp)
    if (NOT DEFINED ORX_WASM_SYSTEM_PACKAGES)
@@ -83,7 +74,7 @@ index 4abc80b..9c8f39f 100644
        set (ORX_WASM_SYSTEM_PACKAGES OFF)
      else ()
        set (ORX_WASM_SYSTEM_PACKAGES ON)
-@@ -1302,6 +1306,32 @@ if (EMSCRIPTEN)
+@@ -1302,6 +1302,38 @@ if (EMSCRIPTEN)
  elseif (ORX_WASI)
    # what WASI preview 1 lacks (SysWasiCompat.h), in librexx
    target_sources(rexx PRIVATE ${build_common_dir}/platform/wasi/SysWasiCompat.cpp)
@@ -98,6 +89,12 @@ index 4abc80b..9c8f39f 100644
 +         ${build_common_dir}/platform/java/SysHostedJava.cpp)
 +    # the host's own calls are not redirected to it (SysFileCallsJava.h)
 +    set_property(SOURCE ${java_host_sources} APPEND PROPERTY COMPILE_DEFINITIONS ORX_WASI_FS_IMPLEMENTATION)
++    # the API server shared between processes, over the JVM host's
++    # connections: the client's daemon and the daemon itself (rexx
++    # --orx-wasm-rxapi), weak symbols there, so in librexx too, as Node's
++    target_sources(rexx PRIVATE ${build_rexxapi_common_dir}/platform/java/SysJavaConnection.cpp)
++    target_include_directories(rexx PRIVATE ${build_rexxapi_server_dir}
++                               ${build_rexxapi_common_dir}/platform/java)
 +    # SysWasiSockets.h, for rxsock
 +    target_include_directories(rexx PRIVATE ${build_common_dir}/platform/java)
 +    # every name libc is given goes through SysFileCallsJava.cpp (a Windows host's
@@ -2563,7 +2560,7 @@ index 0000000..1c6e57f
 +} // extern "C"
 diff --git a/rexxapi/common/platform/java/SysJavaConnection.cpp b/rexxapi/common/platform/java/SysJavaConnection.cpp
 new file mode 100644
-index 0000000..6e82123
+index 0000000..c17ea26
 --- /dev/null
 +++ b/rexxapi/common/platform/java/SysJavaConnection.cpp
 @@ -0,0 +1,201 @@
@@ -2699,10 +2696,10 @@ index 0000000..6e82123
 +
 +
 +/**
-+ * rexx --orx-wasm-rxapi: the daemon (APIService.cpp's main, over the host's
++ * rexx --orx-wasm-rxapi (RexxTools.cpp): the daemon (APIService.cpp's main, over the host's
 + * connections).  Returns at once, with 1, if another daemon already serves.
 + */
-+int orxWasiRxapiMain()
++int orxWasmRxapiMain()
 +{
 +    SysJavaServerConnectionManager *c = new SysJavaServerConnectionManager();
 +    if (!c->bind())
@@ -2770,10 +2767,10 @@ index 0000000..6e82123
 +}
 diff --git a/rexxapi/common/platform/java/SysJavaConnection.hpp b/rexxapi/common/platform/java/SysJavaConnection.hpp
 new file mode 100644
-index 0000000..f540b06
+index 0000000..a181f2f
 --- /dev/null
 +++ b/rexxapi/common/platform/java/SysJavaConnection.hpp
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,81 @@
 +/*----------------------------------------------------------------------------*/
 +/*                                                                            */
 +/* Copyright (c) 2026 Rexx Language Association. All rights reserved.         */
@@ -2849,5 +2846,9 @@ index 0000000..f540b06
 +protected:
 +    int handle;
 +};
++
++
++// entry point of the daemon mode of the WASM rexx executable
++int orxWasmRxapiMain();
 +
 +#endif

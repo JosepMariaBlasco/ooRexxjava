@@ -47,9 +47,6 @@ C=$HERE/compat
 WASI=$WORK/oorexx/common/platform/wasi
 EMU="-D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN"
 CF="-isystem $WASI -include $WASI/SysWasiCompat.h -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false $EMU -include $WORK/oorexx/common/platform/java/SysFileCallsJava.h"
-# the embedded mode (rexx --orx-wasm-embedded): the interpreter hosted by Java (rexxjvm.Rexx)
-"$W/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 $CF -I oorexx/api -I oorexx/api/platform/unix \
-  -c "$C/orx_wasi_embed.cpp" -o embed.o
 # the mini-JNI (layer 0 of Java from Rexx): a JNIEnv over the launcher's object table,
 # with the JDK's own jni.h (the JDK that builds the launcher) and compat/jni's jni_md.h
 JNI_INCLUDE=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")/include
@@ -63,7 +60,7 @@ BSF_CC=BSF4ooRexx/bsf4oorexx.dev/source_cc/BSF4ooRexx.cc
   -I oorexx/api -I oorexx/api/platform/unix -I "$C/jni" -I "$JNI_INCLUDE" -c "$BSF_CC" -o bsf.o
 "$W/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -I "$C/jni" -I "$JNI_INCLUDE" -c "$C/orx_bsf.c" -o bsf-lib.o
 BSF_EXPORTS=$("$W/bin/llvm-nm" --defined-only --extern-only bsf.o | awk '$2 == "T" && $3 ~ /^Java_/ {printf " -Wl,--export=%s", $3}')
-LF="$WORK/embed.o $WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS"
+LF="$WORK/jni.o $WORK/bsf.o $WORK/bsf-lib.o$BSF_EXPORTS"
 # trunk's toolchain file (cmake/wasi-sdk-p1-threads.cmake), which takes wasi-sdk's directory
 TOOLCHAIN="-DCMAKE_TOOLCHAIN_FILE=$WORK/oorexx/cmake/wasi-sdk-p1-threads.cmake -DWASI_SDK_PREFIX=$W"
 # a fresh tree: configure first without our objects, which need the interpreter's own
