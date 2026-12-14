@@ -38,7 +38,7 @@ launcher's Java stack, and error 11 must come before that runs out.
 Nothing changes for any other build.
 ---
  CMakeLists.txt                                |  34 +-
- cmake/wasm-wasi.cmake                         |  26 +-
+ cmake/wasm-wasi.cmake                         |  29 +-
  common/platform/java/SysFileCallsJava.cpp     | 997 ++++++++++++++++++
  common/platform/java/SysFileCallsJava.h       |  62 ++
  common/platform/java/SysHostedJava.cpp        |  44 +
@@ -49,7 +49,7 @@ Nothing changes for any other build.
  common/platform/java/SysWasmHostJava.cpp      | 263 +++++
  .../platform/java/SysJavaConnection.cpp       | 201 ++++
  .../platform/java/SysJavaConnection.hpp       |  81 ++
- 12 files changed, 2686 insertions(+), 3 deletions(-)
+ 12 files changed, 2689 insertions(+), 3 deletions(-)
  create mode 100644 common/platform/java/SysFileCallsJava.cpp
  create mode 100644 common/platform/java/SysFileCallsJava.h
  create mode 100644 common/platform/java/SysHostedJava.cpp
@@ -114,10 +114,10 @@ index 4abc80b..37e6852 100644
    # its major version, from the first line of its VERSION file ("34.0")
    set (ORX_WASI_SDK_VERSION "")
 diff --git a/cmake/wasm-wasi.cmake b/cmake/wasm-wasi.cmake
-index 90418f1..a63fb60 100644
+index f5aeb9a..89c05e8 100644
 --- a/cmake/wasm-wasi.cmake
 +++ b/cmake/wasm-wasi.cmake
-@@ -11,6 +11,23 @@
+@@ -11,6 +11,26 @@
  
  set(ORX_WASI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/common/platform/wasi)
  
@@ -126,7 +126,10 @@ index 90418f1..a63fb60 100644
 +# (CMakeLists.txt, after the targets).  java: the JVM, through a launcher
 +# that runs rexx.wasm on any Java virtual machine and gives the module the
 +# imports of common/platform/java ("rexxjvm"): commands, local time, the
-+# host's file names (Windows' too), sockets, the shared API server.
++# host's file names (Windows' too), sockets, the shared API server.  The
++# launcher is not part of ooRexx: https://github.com/JosepMariaBlasco/ooRexxjava
++# (host/, Maven and Endive; its jar runs a module: java -jar rexxjvm-*.jar),
++# and it is also what runs rexximage (CMAKE_CROSSCOMPILING_EMULATOR, below).
 +set(ORX_WASM_HOST "" CACHE STRING "The host of the WASI build: none (any WASI runtime) or java")
 +set_property(CACHE ORX_WASM_HOST PROPERTY STRINGS "" java)
 +if (ORX_WASM_HOST STREQUAL "java")
@@ -141,7 +144,7 @@ index 90418f1..a63fb60 100644
  # wasi-libc's emulations of what WASI preview 1 lacks: signal() for the
  # signals the program raises itself, getpid(), the process clocks, mmap()
  set(ORX_WASI_EMULATED SIGNAL GETPID PROCESS_CLOCKS MMAN)
-@@ -20,14 +37,19 @@ foreach(e ${ORX_WASI_EMULATED})
+@@ -20,14 +40,19 @@ foreach(e ${ORX_WASI_EMULATED})
    string(TOLOWER ${e} l)
    string(REPLACE "_" "-" l ${l})
    string(APPEND ORX_WASI_DEFINES " -D_WASI_EMULATED_${e}")

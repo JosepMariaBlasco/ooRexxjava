@@ -30,7 +30,7 @@ nothing changes for any other build.
 ---
  CMakeLists.txt                         |  18 +++++
  cmake/wasi-sdk-p1-threads.cmake        |  54 +++++++++++++
- cmake/wasm-wasi.cmake                  |  36 +++++++++
+ cmake/wasm-wasi.cmake                  |  46 ++++++++++++
  common/platform/wasi/SysWasiCompat.cpp | 100 +++++++++++++++++++++++++
  common/platform/wasi/SysWasiCompat.h   |  67 +++++++++++++++++
  common/platform/wasi/grp.h             |  33 ++++++++
@@ -43,7 +43,7 @@ nothing changes for any other build.
  common/platform/wasi/sys/sem.h         |  35 +++++++++
  common/platform/wasi/sys/wait.h        |  31 ++++++++
  common/platform/wasi/termios.h         |  34 +++++++++
- 15 files changed, 598 insertions(+)
+ 15 files changed, 608 insertions(+)
  create mode 100644 cmake/wasi-sdk-p1-threads.cmake
  create mode 100644 cmake/wasm-wasi.cmake
  create mode 100644 common/platform/wasi/SysWasiCompat.cpp
@@ -164,10 +164,10 @@ index 0000000..665c2dd
 +set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 diff --git a/cmake/wasm-wasi.cmake b/cmake/wasm-wasi.cmake
 new file mode 100644
-index 0000000..90418f1
+index 0000000..f5aeb9a
 --- /dev/null
 +++ b/cmake/wasm-wasi.cmake
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,46 @@
 +# The WASI build (wasm32-wasip1-threads, wasi-sdk: see wasi-sdk-p1-threads.cmake):
 +# the compile and link options of every target.  Included by CMakeLists.txt
 +# before the configuration checks, which must see them too (the headers of
@@ -204,6 +204,16 @@ index 0000000..90418f1
 +# exceptions need libunwind; memory may grow to 2 GB; the main thread's C
 +# stack is 8 MB, as in the Emscripten build (wasm-ld's default is 64 KB)
 +set(CMAKE_EXE_LINKER_FLAGS "-fwasm-exceptions -lunwind${ORX_WASI_LIBRARIES} -Wl,--max-memory=2147483648 -Wl,-z,stack-size=8388608 ${CMAKE_EXE_LINKER_FLAGS}")
++
++# The build runs rexximage to make rexx.img, and rexximage is a module of
++# the same build: it needs what runs rexx.wasm, the host's launcher (which
++# gives it the host's imports) or, with no host, any WASI runtime with
++# threads (wasmtime 40: wasmtime run -W threads=y,shared-memory=y,
++# exceptions=y -S threads=y --dir /::/ --env PWD="$PWD").
++if (NOT CMAKE_CROSSCOMPILING_EMULATOR)
++  message(FATAL_ERROR "the WASI build runs rexximage: -DCMAKE_CROSSCOMPILING_EMULATOR="
++          "a command that runs a module (the host's launcher, or a WASI runtime with threads)")
++endif ()
 diff --git a/common/platform/wasi/SysWasiCompat.cpp b/common/platform/wasi/SysWasiCompat.cpp
 new file mode 100644
 index 0000000..c40627c
