@@ -5,14 +5,16 @@ Subject: [PATCH] wasm-windows-links: links and files in use on a Windows host
 
 SysFileDelete deletes a symbolic link to a file whatever it names, as
 natively (a broken link gave 5: deleteFile() asks first whether the name can
-be written, and access() follows the link).  Under JAVA, opening a file that
-is in use is a sharing violation (SysFileCopy gives 32, not 5).
+be written, and access() follows the link); SysRmDir removes a symbolic link
+to a directory (it gave 3); and SysFileCopy of a broken link is 2 (it gave 3).
+Under JAVA, opening a file that is in use is a sharing violation (SysFileCopy
+gives 32, not 5).
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 ---
 --- a/common/platform/java/SysFileCallsJava.cpp
 +++ b/common/platform/java/SysFileCallsJava.cpp
-@@ -490,6 +490,7 @@
+@@ -490,10 +490,12 @@
  static mode_t rxj_types[RXJ_TYPES_MAX];
  static int rxj_stat(const char *p, struct stat *st, int follow);
  
@@ -20,16 +22,31 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  int __real_open(const char *path, int flags, ...);
  static int rxj_open(const char *path, int flags, mode_t mode)
  {
-@@ -505,7 +506,7 @@
+     int fd = __real_open(path, flags, mode);
++    int error = errno;
+     if (fd >= 0 && fd < RXJ_TYPES_MAX)
+     {
+         int e = errno;
+@@ -505,7 +507,17 @@
          }
          errno = e;
      }
 -    return fd;
++    if (fd < 0 && errno == EIO && orx_wasi_windows() && (flags & O_ACCMODE) != O_RDONLY &&
++        orx_wasi_access(path, F_OK) == 0 && orx_wasi_access(path, W_OK) != 0)
++    {
++        errno = EACCES;                /* a read-only file, not one in use */
++        return fd;
++    }
++    if (fd < 0)
++    {
++        errno = error;
++    }
 +    return rxj_in_use(fd, path);
  }
  
  int __wrap_open(const char *path, int flags, ...)
-@@ -780,12 +781,12 @@
+@@ -780,12 +792,12 @@
      return path == NULL ? -1 : rxj_result(rxj_file_chmod(path, (int)(mode & 07777)));
  }
  
@@ -46,7 +63,28 @@ Co-Authored-By: Claude <noreply@anthropic.com>
      }
 --- a/interpreter/platform/hosted/SysFileSystemWindowsHost.cpp
 +++ b/interpreter/platform/hosted/SysFileSystemWindowsHost.cpp
-@@ -388,11 +388,21 @@
+@@ -373,7 +373,8 @@
+ 
+ /**
+  * remove() tries unlink() first, which fails here with EPERM (not EISDIR)
+- * for a directory, and stops.
++ * for a directory, and stops.  RemoveDirectory() removes a symbolic link to a
++ * directory (the link only), which rmdir() does not.
+  */
+ int WindowsFileNames::removeDirectory(const char *name)
+ {
+@@ -382,17 +383,31 @@
+         return 0;
+     }
+     int error = errno;
+-    return SysFileSystem::exists(name) && !SysFileSystem::isDirectory(name) ? NOT_A_DIRECTORY : error;
++    if (SysFileSystem::isDirectory(name))
++    {
++        return SysFileSystem::isLink(name) && unlink(name) == 0 ? 0 : error;
++    }
++    return SysFileSystem::exists(name) ? NOT_A_DIRECTORY : error;
+ }
+ 
  
  /**
   * Windows does not delete a directory as a file, nor a link to one (a
@@ -70,3 +108,14 @@ Co-Authored-By: Claude <noreply@anthropic.com>
  }
  
  
+@@ -753,7 +768,9 @@
+     }
+     switch (e)
+     {
+-        case ENOENT:            // the target's directory (copy, move)
++        case ENOENT:            // the target's directory (copy, move), or
++                                // the source is a broken link
++            return SysFileSystem::isLink(name) && access(name, F_OK) != 0 ? 2 : 3;
+         case ENOTDIR:
+             return 3;           // ERROR_PATH_NOT_FOUND
+         case EACCES:

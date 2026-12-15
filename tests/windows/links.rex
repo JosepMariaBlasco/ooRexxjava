@@ -29,6 +29,10 @@ end
 say "## copies of links"
 say "link" SysFileCopy("link", "c1") "broken" SysFileCopy("broken", "c2") "to broken" SysFileCopy("A", "broken") "junction" SysFileCopy("junction", "c3") "none now" SysFileExists("none")
 call SysFileDelete "none"
+address system "mklink farlink no\x >nul"
+say "broken, no directory" SysFileCopy("farlink", "c4") "directory link, broken" SysFileCopy("dirbroken", "c5") "over read-only" SysFileCopy("A", "ro") "via a link" SysFileCopy("A", "tofile") "farlink deleted" SysFileDelete("farlink")
+say "move" SysFileMove("dirbroken", "dirbroken2") SysFileMove("dirbroken2", "dirbroken") "chdir [" || directory("dirbroken") || "] [" || directory("deadj") || "]"
+call directory home"\"d
 
 say "## files in use"
 s = .stream~new("A"); say "reading:" s~open("read")
