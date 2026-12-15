@@ -915,6 +915,12 @@ catalogs, which expect oorexxwasm's `catalog-checks.patch`, not in trunk yet) an
 49596486543, `suite-jvm-r14094-windows-java25.csv`, test/trunk r14095): besides ooSockets',
 `ADDRESS` (UNC, Endive #357), `SysSleep`, and the new groups of `rexxhide` and `rexxpaws`.
 
+The base is r14099 since then: r14097 is `catalog-checks.patch` and test/trunk r14098 the
+tests. With them, the groups of `rexxutil`, `File`, `Stream`, `checksum` and `ADDRESS` pass
+on Linux, 43 of 43 (in the warm JVM, all but `SysQueryProcess`'s `test_pid_is_this_process`);
+on Windows (without `ADDRESS`) 40 of 41 (run 49600582320): `SysSleep`. The whole suite was not
+repeated.
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
