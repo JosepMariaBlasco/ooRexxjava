@@ -225,6 +225,55 @@ final class Run {
     final LinkedBlockingQueue<Integer> signals = new LinkedBlockingQueue<>();
     volatile boolean signalsWanted, signalWaiting;
     volatile int lastSignal;
+    /** How many signals the run has got: one ends SysGetKey()'s wait (Terminal). */
+    volatile int signalCount;
+    /** Puts the terminal back as it was, while SysGetKey() waits for a key (Terminal); null: nothing to do. */
+    volatile Runnable terminal;
+
+    /**
+     * A server's run: the processor time, user and system in nanoseconds, of its threads
+     * that have ended, less what its main one had used before the run.
+     */
+    private final long[] timesEnded = new long[2];
+
+    /** The user and the system time of a thread, in nanoseconds; null: it has ended, or the JVM cannot tell. */
+    private static long[] times(Thread t) {
+        java.lang.management.ThreadMXBean b = java.lang.management.ManagementFactory.getThreadMXBean();
+        try {
+            long all = b.getThreadCpuTime(t.getId()), user = b.getThreadUserTime(t.getId());
+            // the user time comes in the system's ticks, all of it exact
+            return all < 0 || user < 0 ? null : new long[] { Math.min(user, all), Math.max(0, all - user) };
+        } catch (UnsupportedOperationException x) {
+            return null;
+        }
+    }
+
+    /** Adds the times of the current thread to the ended ones' (sign 1), or takes them away (-1). */
+    private void countThread(int sign) {
+        if (pid < 0) return;
+        long[] t = times(Thread.currentThread());
+        if (t == null) return;
+        synchronized (timesEnded) {
+            for (int i = 0; i < 2; i++) timesEnded[i] += sign * t[i];
+        }
+    }
+
+    /** The processor time of a server's run, user and system, in microseconds; null: unknown. */
+    long[] processorTimes() {
+        long[] sum = new long[2];
+        synchronized (timesEnded) {
+            List<Thread> live = new ArrayList<>(threads);
+            if (mainThread != null) live.add(mainThread);
+            for (Thread t : live) {
+                long[] one = times(t);
+                if (one == null && t == Thread.currentThread()) return null;
+                if (one != null) for (int i = 0; i < 2; i++) sum[i] += one[i];
+            }
+            for (int i = 0; i < 2; i++) sum[i] = Math.max(0, sum[i] + timesEnded[i]) / 1000;
+        }
+        return sum;
+    }
+
 
     /** The module's JNIEnv *, once known (Natives). */
     volatile int jniEnv;
@@ -335,6 +384,8 @@ final class Run {
             .addFunction(FileSys.functions().toArray(new HostFunction[0]))
             .addFunction(Net.functions().toArray(new HostFunction[0]))
             .addFunction(TimeZones.functions().toArray(new HostFunction[0]))
+            .addFunction(Processes.functions().toArray(new HostFunction[0]))
+            .addFunction(Terminal.functions().toArray(new HostFunction[0]))
             .addFunction(Rexx.functions(this).toArray(new HostFunction[0]))
             .addFunction(Jni.functions().toArray(new HostFunction[0]))
             .addMemory(new ImportMemory(mi.module(), mi.name(), memory))
@@ -392,7 +443,10 @@ final class Run {
                     }
                 }
             } finally {
-                threads.remove(Thread.currentThread());
+                synchronized (timesEnded) {
+                    countThread(1);
+                    threads.remove(Thread.currentThread());
+                }
             }
         }, "wasm-" + tid, STACK);
         t.setDaemon(true);
@@ -438,6 +492,7 @@ final class Run {
      * (not the embedded mode's) then ends: see {@link #end}.
      */
     int start() {
+        countThread(-1);
         mainThread = Thread.currentThread();
         int rc;
         try {
@@ -464,6 +519,7 @@ final class Run {
         }
         if (process) {
             System.out.flush();
+            restoreTerminal();
             System.exit(code);
         }
         end(code);
@@ -471,10 +527,12 @@ final class Run {
 
     /** A signal for the run (SIGINT, SIGTERM, SIGHUP): a HALT once the program waits for them, else the end. */
     void signal(int number) {
+        signalCount++;
         if (signalWaiting) {
             signals.offer(number);
         } else if (process) {
             System.out.flush();
+            restoreTerminal();
             Runtime.getRuntime().halt(128 + number);
         } else {
             end(128 + number);
@@ -489,10 +547,16 @@ final class Run {
     void unanswered(int number) {
         if (process) {
             System.out.flush();
+            restoreTerminal();
             Runtime.getRuntime().halt(128 + number);
         } else {
             end(128 + number);
         }
+    }
+
+    private void restoreTerminal() {
+        Runnable r = terminal;
+        if (r != null) r.run();
     }
 
     /**

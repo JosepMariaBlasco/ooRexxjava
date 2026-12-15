@@ -106,6 +106,10 @@ final class FileSys {
             new HostFunction("rexxjvm", "file_set_times",
                 List.of(ValType.I32, ValType.I32, ValType.I64, ValType.I64), i32,
                 (inst, a) -> new long[] { setTimes(path(inst.memory(), (int) a[0]), (int) a[1], a[2], a[3]) }),
+            // a Windows host's creation time of a file (orxWasmFileCreationTime()), in
+            // seconds since the epoch, at a[1]: 1, 0 it cannot tell
+            new HostFunction("rexxjvm", "file_creation_time", List.of(ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { creationTime(inst.memory(), path(inst.memory(), (int) a[0]), (int) a[1]) }),
             // a Windows device (NUL, CON...): SysFileCallsJava.cpp's own descriptors
             new HostFunction("rexxjvm", "dev_open", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { devOpen(inst.memory().readCString((int) a[0], StandardCharsets.UTF_8),
@@ -288,6 +292,17 @@ final class FileSys {
         }
         for (int i = 0; i < F_COUNT; i++) m.writeLong(out + 8 * i, f[i]);
         return 0;
+    }
+
+    private static int creationTime(Memory m, Path p, int out) {
+        if (p == null) return 0;
+        try {
+            BasicFileAttributes b = Files.readAttributes(p, BasicFileAttributes.class);
+            m.writeLong(out, Math.floorDiv(b.creationTime().toMillis(), 1000L));
+            return 1;
+        } catch (IOException | UnsupportedOperationException x) {
+            return 0;
+        }
     }
 
     /** The path at p, or null if the host cannot have it. */

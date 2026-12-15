@@ -66,6 +66,9 @@ final class Host {
             new HostFunction("rexxjvm", "library_directory", List.of(ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[0], (int) a[1],
                                               libraryDirectory()) }),
+            // a Windows host's text for an error code (orxWasmErrorText()): 1, 0 it cannot tell
+            new HostFunction("rexxjvm", "error_text", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
+                (inst, a) -> new long[] { errorText(inst.memory(), (int) a[0], (int) a[1], (int) a[2]) }),
             new HostFunction("rexxjvm", "signal_wait", i32, i32, (inst, a) -> new long[] { signalWait((int) a[0]) }),
             new HostFunction("rexxjvm", "host_info", List.of(ValType.I32, ValType.I32, ValType.I32), i32,
                 (inst, a) -> new long[] { put(inst.memory(), (int) a[1], (int) a[2],
@@ -135,6 +138,27 @@ final class Host {
                 return null;
             }
         }
+    }
+
+    /** The texts of Windows' error codes already asked for. */
+    private static final Map<Integer, String> ERROR_TEXTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * SysGetErrorText() on a Windows host: FormatMessage() through {@link Win32}; without it
+     * (Java 21 and older), net.exe is asked, as oorexxwasm does under Node (its text comes
+     * between empty lines, in lines of the console's width).
+     */
+    static int errorText(Memory m, int code, int buf, int size) {
+        if (!WinPath.WINDOWS) return 0;
+        String text = ERROR_TEXTS.computeIfAbsent(code, c -> {
+            String s = Win32.errorText(c);
+            if (s == null) s = c < 0 ? "" : SysVersion.output("cmd.exe", "/d", "/c", "net helpmsg " + c + " 2>nul");
+            if (s == null) return "";
+            return String.join(" ", s.trim().split("\\s*\\r?\\n\\s*"));
+        });
+        if (text.isEmpty()) m.writeByte(buf, (byte) 0);
+        else if (put(m, buf, size, text) == 0) return 0;
+        return 1;
     }
 
     /** Endive's version, from the pom.properties of its runtime's jar (null if not there). */
