@@ -904,8 +904,38 @@ give under JAVA native's output line for line (runs 49393656440, 49393667446 aga
 49393680760).
 
 Trunk r14072 and r14073 (15/12/2026) are that series, committed by the user and checked
-byte for byte: trunk r14073 is r14069 plus the two patches, file by file. It is the base
-now, and `patches/` is empty again.
+byte for byte: trunk r14073 is r14069 plus the two patches, file by file.
+
+On trunk r14094 (15/12/2026) with `0001-wasi-java-rexxutil`, RexxUtil's host layer
+(oorexxwasm's, r14074) for the JVM: next section. Linux **438 of 459**
+(`suite-jvm-r14094-server.csv`; test/trunk r14095 with oorexxwasm's
+`rexxutil-host-tests.patch`): besides ooSockets' 19, `SysGetMessage` (4 tests of damaged
+catalogs, which expect oorexxwasm's `catalog-checks.patch`, not in trunk yet) and
+`SysQueryProcess` (one test, only in the warm JVM: below). Windows **431 of 454** (run
+49596486543, `suite-jvm-r14094-windows-java25.csv`, test/trunk r14095): besides ooSockets',
+`ADDRESS` (UNC, Endive #357), `SysSleep`, and the new groups of `rexxhide` and `rexxpaws`.
+
+## RexxUtil and the host
+
+What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
+`docs/rexxutil.md`). In `host/.../Processes.java`, `Terminal.java` and `Win32.java`:
+
+| | Linux | Windows |
+|---|---|---|
+| `SysGetKey` | without Enter, as natively; with `stty` | without Enter, Java 22 and later; with Java 21 and older, Enter is needed |
+| `SysQueryProcess` | from `/proc`; `PTIME` and `PMEM` include the JVM | Java 22 and later (else error 40.1, but `PID` and `PPID`) |
+| `SysSetPriority` | all the JVM's threads, with `renice` | the class, Java 22 and later; a level other than 0 is 50 |
+| `SysGetErrorText` | the C library's | Windows' own (`net helpmsg` with Java 21 and older) |
+| New files and directories | the mode asked for, less the program's umask | |
+
+In a warm JVM (`REXXJ_SERVER`): `SysSetPriority` is an error (95), since it would be every
+program's; `PTIME` is that of the program's own threads; a command's parent is the server,
+not the program's `PID`; and where the client's streams are relayed (always on Windows)
+`SysGetKey` needs Enter. On macOS (not tried) `PTIME` and `PMEM` are errors.
+
+Not as native on Windows, from `tests/windows/rexxutil.rex`
+(`results/rexxutil-r14094/`): `SysFileDelete` of a broken link gives 5 (0), a junction is
+not a link for `SysIsFileLink`, and `SysFileCopy` of a file open in a stream gives 5 (32).
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
@@ -918,7 +948,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 15/12/2026:** the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Now:** `0001-wasi-java-rexxutil`. The second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
