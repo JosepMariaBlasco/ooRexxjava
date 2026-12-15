@@ -1,0 +1,1 @@
+say SysGetMessageX(1,1,"./m.cat","a","b") "|" SysGetMessage(2,"./m.cat") "|" SysGetMessageX(3,7,"./m.cat") "|" SysGetMessageX(3,8,"./m.cat") "|" SysGetMessage(1,"./none.cat") "|" SysGetMessage(1,"./cat.rex")
