@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Josep Maria Blasco <josep.maria.blasco@epbcn.com>
+Date: Tue, 15 Dec 2026 19:10:00 +0100
+Subject: [PATCH] wasm-windows-links: links and files in use on a Windows host
+
+SysFileDelete deletes a symbolic link to a file whatever it names, as
+natively (a broken link gave 5: deleteFile() asks first whether the name can
+be written, and access() follows the link).  Under JAVA, opening a file that
+is in use is a sharing violation (SysFileCopy gives 32, not 5).
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+--- a/common/platform/java/SysFileCallsJava.cpp
++++ b/common/platform/java/SysFileCallsJava.cpp
+@@ -490,6 +490,7 @@
+ static mode_t rxj_types[RXJ_TYPES_MAX];
+ static int rxj_stat(const char *p, struct stat *st, int follow);
+ 
++static int rxj_in_use(int rc, const char *path);
+ int __real_open(const char *path, int flags, ...);
+ static int rxj_open(const char *path, int flags, mode_t mode)
+ {
+@@ -505,7 +506,7 @@
+         }
+         errno = e;
+     }
+-    return fd;
++    return rxj_in_use(fd, path);
+ }
+ 
+ int __wrap_open(const char *path, int flags, ...)
+@@ -780,12 +781,12 @@
+     return path == NULL ? -1 : rxj_result(rxj_file_chmod(path, (int)(mode & 07777)));
+ }
+ 
+-/* A Windows host does not remove, or rename, a file that is open without sharing that
++/* A Windows host does not remove, rename or open a file that is open without sharing that
+    (a stream's: file_open), with an error of the system's that WASI has no name for and
+    gives as EIO; it is a sharing violation, EBUSY here (HostFileNames::systemError()) */
+ static int rxj_in_use(int rc, const char *path)
+ {
+-    if (rc != 0 && errno == EIO && orx_wasi_windows())
++    if (rc < 0 && errno == EIO && orx_wasi_windows())
+     {
+         errno = orx_wasi_access(path, F_OK) == 0 ? EBUSY : EIO;
+     }
+--- a/interpreter/platform/hosted/SysFileSystemWindowsHost.cpp
++++ b/interpreter/platform/hosted/SysFileSystemWindowsHost.cpp
+@@ -388,11 +388,21 @@
+ 
+ /**
+  * Windows does not delete a directory as a file, nor a link to one (a
+- * junction, a symbolic link), which unlink() would delete.
++ * junction, a symbolic link), which unlink() would delete.  Any other link is
++ * deleted whatever it names: deleteFile() would ask whether that can be
++ * written, which fails for a broken link.
+  */
+ int WindowsFileNames::checkDelete(const char *name)
+ {
+-    return SysFileSystem::isDirectory(name) ? EPERM : -1;
++    if (SysFileSystem::isDirectory(name))
++    {
++        return EPERM;
++    }
++    if (SysFileSystem::isLink(name))
++    {
++        return unlink(name) == 0 ? 0 : errno;
++    }
++    return -1;
+ }
+ 
+ 

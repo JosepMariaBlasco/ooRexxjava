@@ -337,6 +337,7 @@ final class FileSys {
         try {
             BasicFileAttributes b = Files.readAttributes(p, BasicFileAttributes.class, lo);
             f[F_TYPE] = b.isRegularFile() ? T_REG : b.isDirectory() ? T_DIR : b.isSymbolicLink() ? T_LNK : 0;
+            if (!follow && WinPath.WINDOWS && b.isOther() && reparsePoint(p)) f[F_TYPE] = T_LNK;
             f[F_SIZE] = b.size();
             f[F_ATIME] = nanos(b.lastAccessTime());
             f[F_MTIME] = nanos(b.lastModifiedTime());
@@ -362,6 +363,16 @@ final class FileSys {
             return error(x);
         }
         return 0;
+    }
+
+    /**
+     * Whether a Windows name is a reparse point, which is what native ooRexx calls a link
+     * (SysFileSystem::isLink(), platform/windows): a junction too, which java.nio takes for
+     * a directory that is also "other".
+     */
+    private static boolean reparsePoint(Path p) throws IOException {
+        Object a = Files.getAttribute(p, "dos:attributes", NOFOLLOW);
+        return a instanceof Integer && ((Integer) a & 0x400) != 0;   // FILE_ATTRIBUTE_REPARSE_POINT
     }
 
     /**
