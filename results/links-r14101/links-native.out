@@ -1,0 +1,42 @@
+## what each one is: exists, file, directory, link; .File
+A                1 1 0 0 - 1 1 0
+ro               1 1 0 0 - 1 1 0
+dir              1 0 1 0 - 1 0 1
+link             1 0 0 1 - 1 0 0
+tofile           1 0 0 1 - 1 0 0
+broken           1 0 0 1 - 1 0 0
+dirlink          1 0 1 1 - 1 0 1
+dirbroken        1 0 1 1 - 1 0 1
+junction         1 0 1 1 - 1 0 1
+deadj            1 0 1 1 - 1 0 1
+junction\inside  1 1 0 0 - 1 1 0
+## trees
+BO   10: A broken deadj dir dirbroken dirlink junction link ro tofile
+FO   5: A broken link ro tofile
+DO   5: deadj dir dirbroken dirlink junction
+BSO  13: A broken deadj dir dirbroken dirlink junction link ro tofile dir\inside dirlink\inside junction\inside
+FSO  8: A broken link ro tofile dir\inside dirlink\inside junction\inside
+DSO  5: deadj dir dirbroken dirlink junction
+## copies of links
+link 0 broken 2 to broken 0 junction 5 none now 1
+broken, no directory 3 directory link, broken 5 over read-only 5 via a link 5 farlink deleted 0
+move 0 0 chdir [] []
+## files in use
+reading: READY:
+copy from 32 copy over 32 via link 32 delete 32 delete the link 0
+closed: size 5
+writing: READY:
+copy from 32 copy over 32 delete 32
+closed: delete 0
+## deletion
+broken     0
+broken     2
+tofile     0
+dirbroken  5
+deadj      5
+dirlink    5
+junction   5
+ro         5
+what they named: 1 1
+rmdir 0 0 0 0 target 1
+.File~delete 1 1 1 target 1 1

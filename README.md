@@ -922,7 +922,12 @@ on Windows (without `ADDRESS`) 40 of 41 (run 49600582320): `SysSleep`. The whole
 repeated.
 
 Trunk r14101 (15/12/2026) is that patch, committed by the user and checked byte for byte:
-r14099 plus the patch, file by file. It is the base now, and `patches/` is empty again.
+r14099 plus the patch, file by file. It is the base now.
+
+`patches/0001-wasm-windows-links.patch` (15/12/2026) is not in trunk yet: links and files
+in use on a Windows host (below, "RexxUtil and the host"). With it, the related groups of
+the suite (test/trunk r14098), Windows, Java 25: 62 of 64, the two that failed before
+(`ADDRESS`, `SysSleep`).
 
 ## RexxUtil and the host
 
@@ -942,9 +947,11 @@ program's; `PTIME` is that of the program's own threads; a command's parent is t
 not the program's `PID`; and where the client's streams are relayed (always on Windows)
 `SysGetKey` needs Enter. On macOS (not tried) `PTIME` and `PMEM` are errors.
 
-Not as native on Windows, from `tests/windows/rexxutil.rex`
-(`results/rexxutil-r14094/`): `SysFileDelete` of a broken link gives 5 (0), a junction is
-not a link for `SysIsFileLink`, and `SysFileCopy` of a file open in a stream gives 5 (32).
+On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
+`results/links-r14101/`), with `patches/0001` over r14101: a broken link is deleted, a
+junction is a link, a link to a directory is a directory also when what it names does not
+exist, and copying a file that is open in a stream is error 32. One difference left:
+`SysFileCopy` of a broken link whose target's directory does not exist either gives 2 (3).
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
