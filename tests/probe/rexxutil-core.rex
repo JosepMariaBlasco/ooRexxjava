@@ -1,4 +1,7 @@
-/* rexxutil-core.rex: oorexxwasm's wasm-rexxutil-probe.rex (oorexx-bridges, topics/host-info-packages/), without SysGetKey (native Windows waits for the console there). */
+/* rexxutil-core.rex: oorexxwasm's wasm-rexxutil-probe.rex (oorexx-bridges, topics/host-info-packages/), without SysGetKey (native Windows waits for the console there), and, under JAVA, without
+   the named event semaphore: RexxUtil's semaphore functions are deprecated (rexxref C.2.1;
+   .EventSemaphore and .MutexSemaphore replace them), and JAVA does not support their names
+   (no sem_open in WASI): the user's decision, 15/12/2026. */
 /* ruprobe.rex: what the core RexxUtil functions that cannot be taken for   */
 /* granted on a host answer.  One fact per line; every probe on its own.    */
 parse source s; say "source                |" s
@@ -34,7 +37,8 @@ call p "SysFile set/get time",  "call lineout 'ru-f', 'x'; call lineout 'ru-f'; 
 call p "SysIsFileLink",         "return SysIsFileLink('/proc/self/exe') SysIsFileLink('.')"
 call p "SysFileTree attrs",     "call SysFileTree '.', 'f.', 'D'; return f.0 f.1"
 call p "event sem (unnamed)",   "h = SysCreateEventSem(); r = SysPostEventSem(h) SysWaitEventSem(h, 100) SysResetEventSem(h) SysWaitEventSem(h, 100) SysCloseEventSem(h); return (h \== '') r"
-call p "event sem (named)",     "h = SysCreateEventSem('ruprobe'); h2 = SysOpenEventSem('ruprobe'); r = (h \== '') (h2 \== '') (h == h2); call SysCloseEventSem h; return r"
+if s~word(1) == "JAVA" then say "event sem (named)"~left(22)"| skipped under JAVA: deprecated (rexxref C.2.1), not supported"
+else call p "event sem (named)",     "h = SysCreateEventSem('ruprobe'); h2 = SysOpenEventSem('ruprobe'); r = (h \== '') (h2 \== '') (h == h2); call SysCloseEventSem h; return r"
 call p "mutex sem (unnamed)",   "h = SysCreateMutexSem(); r = SysRequestMutexSem(h, 100) SysReleaseMutexSem(h) SysCloseMutexSem(h); return (h \== '') r"
 call p "macrospace",            "call lineout 'ru-m.rex', 'return 42'; call lineout 'ru-m.rex'; r = SysAddRexxMacro('RUM', 'ru-m.rex') SysQueryRexxMacro('RUM') rum() SysDropRexxMacro('RUM'); call SysFileDelete 'ru-m.rex'; return r"
 call p "SysLoadFuncs",          "return '['SysLoadFuncs()']' '['SysDropFuncs()']'"
