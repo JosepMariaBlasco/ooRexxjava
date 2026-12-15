@@ -12,17 +12,17 @@ tell about the process is an error, no longer a made-up value.
 
 Co-Authored-By: Claude <noreply@anthropic.com>
 ---
- common/platform/java/SysFileCallsJava.cpp |  85 +++++++++++++++-
- common/platform/java/SysFileCallsJava.h   |   6 ++
+ common/platform/java/SysFileCallsJava.cpp | 120 +++++++++++++++++++++-
+ common/platform/java/SysFileCallsJava.h   |  11 ++
  common/platform/java/SysHostedJava.cpp    |   6 ++
- common/platform/java/SysWasmHostJava.cpp  | 112 ++++++++++++++++++++++
+ common/platform/java/SysWasmHostJava.cpp  | 112 ++++++++++++++++++++
  common/platform/wasi/SysWasiCompat.cpp    |  30 +++++-
  common/platform/wasi/SysWasiCompat.h      |  12 ++-
- common/platform/wasi/sys/resource.h       |  16 +---
- 7 files changed, 247 insertions(+), 20 deletions(-)
+ common/platform/wasi/sys/resource.h       |  16 +--
+ 7 files changed, 286 insertions(+), 21 deletions(-)
 
 diff --git a/common/platform/java/SysFileCallsJava.cpp b/common/platform/java/SysFileCallsJava.cpp
-index 7e6c7e7..930b58b 100644
+index 7e6c7e7..3d292d6 100644
 --- a/common/platform/java/SysFileCallsJava.cpp
 +++ b/common/platform/java/SysFileCallsJava.cpp
 @@ -87,6 +87,12 @@ RXJ_IMPORT(file_same)
@@ -88,7 +88,35 @@ index 7e6c7e7..930b58b 100644
      }
      char name[8];
      memcpy(name, last, length);
-@@ -881,6 +921,49 @@ int orxWasmFileHidden(const char *name)
+@@ -740,6 +780,18 @@ int orx_wasi_chmod(const char *p, mode_t mode)
+     return path == NULL ? -1 : rxj_result(rxj_file_chmod(path, (int)(mode & 07777)));
+ }
+ 
++/* A Windows host does not remove, or rename, a file that is open without sharing that
++   (a stream's: file_open), with an error of the system's that WASI has no name for and
++   gives as EIO; it is a sharing violation, EBUSY here (HostFileNames::systemError()) */
++static int rxj_in_use(int rc, const char *path)
++{
++    if (rc != 0 && errno == EIO && orx_wasi_windows())
++    {
++        errno = orx_wasi_access(path, F_OK) == 0 ? EBUSY : EIO;
++    }
++    return rc;
++}
++
+ int orx_wasi_rename(const char *from, const char *to)
+ {
+     // Endive's own path_rename since endive#276 (Chicory 1.7.5's asked Files.move for
+@@ -750,7 +802,7 @@ int orx_wasi_rename(const char *from, const char *to)
+         errno = ENOENT;
+         return -1;
+     }
+-    return rename(from, to);
++    return rxj_in_use(rename(from, to), from);
+ }
+ 
+ /* flags: 1 set the access time, 2 set the modification time */
+@@ -881,6 +933,70 @@ int orxWasmFileHidden(const char *name)
      return path == NULL ? -1 : rxj_file_hidden(path);
  }
  
@@ -124,6 +152,27 @@ index 7e6c7e7..930b58b 100644
 +    return 0;
 +}
 +
++int orx_wasi_unlink(const char *path)
++{
++    return rxj_in_use(unlink(path), path);
++}
++
++/* Windows does not remove the current directory of a process either. The JVM's is not
++   the program's, so the system does not know it */
++int orx_wasi_rmdir(const char *path)
++{
++    char current[PATH_MAX + 2], name[PATH_MAX + 2];
++    struct stat st;
++    if (orx_wasi_windows() && orx_wasi_lstat(path, &st) == 0 && S_ISDIR(st.st_mode) &&
++        orx_wasi_getcwd(current, sizeof(current)) != NULL &&
++        orx_wasi_realpath(path, name) != NULL && strcasecmp(current, name) == 0)
++    {
++        errno = EBUSY;
++        return -1;
++    }
++    return rxj_in_use(rmdir(path), path);
++}
++
 +/* isatty(): the launcher tells for the standard streams (1, 0), or not (-1) */
 +int orx_wasi_isatty(int fd)
 +{
@@ -139,19 +188,21 @@ index 7e6c7e7..930b58b 100644
     archive, hidden, read-only and system attributes (ORX_WASM_ATTRIBUTE_*, the
     launcher's bits are the same), -1 elsewhere or when the launcher cannot tell.
 diff --git a/common/platform/java/SysFileCallsJava.h b/common/platform/java/SysFileCallsJava.h
-index 6c42f19..9bc3afa 100644
+index 6c42f19..56c196d 100644
 --- a/common/platform/java/SysFileCallsJava.h
 +++ b/common/platform/java/SysFileCallsJava.h
-@@ -37,6 +37,8 @@ int orx_wasi_utimes(const char *, const struct timeval [2]);
+@@ -37,6 +37,10 @@ int orx_wasi_utimes(const char *, const struct timeval [2]);
  int orx_wasi_utime(const char *, const struct utimbuf *);
  int orx_wasi_chdir(const char *);
  int orx_wasi_symlink(const char *, const char *);
 +int orx_wasi_isatty(int);
 +int orx_wasi_mkdir(const char *, mode_t);
++int orx_wasi_rmdir(const char *);
++int orx_wasi_unlink(const char *);
  char *orx_wasi_getcwd(char *, size_t);
  char *orx_wasi_realpath(const char *__restrict, char *__restrict);
  #ifdef __cplusplus
-@@ -55,6 +57,10 @@ char *orx_wasi_realpath(const char *__restrict, char *__restrict);
+@@ -55,6 +59,13 @@ char *orx_wasi_realpath(const char *__restrict, char *__restrict);
  #define utime(p, t)   orx_wasi_utime(p, t)
  #define chdir(p)      orx_wasi_chdir(p)
  #define symlink(t, l) orx_wasi_symlink(t, l)
@@ -159,6 +210,9 @@ index 6c42f19..9bc3afa 100644
 +#define isatty(f)     orx_wasi_isatty(f)
 +/* nor has it modes for what it creates */
 +#define mkdir(p, m)   orx_wasi_mkdir(p, m)
++/* on a Windows host, what is in use cannot be removed */
++#define rmdir(p)      orx_wasi_rmdir(p)
++#define unlink(p)     orx_wasi_unlink(p)
  /* on a Windows host, the interpreter's names (C:\dir), not WASI's (/c/dir) */
  #define getcwd(b, s)  orx_wasi_getcwd(b, s)
  #define realpath(p, r) orx_wasi_realpath(p, r)

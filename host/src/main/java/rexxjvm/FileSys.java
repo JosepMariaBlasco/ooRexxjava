@@ -234,7 +234,7 @@ final class FileSys {
         if ((flags & O_CREAT) != 0)
             options.add((flags & O_EXCL) != 0 ? StandardOpenOption.CREATE_NEW : StandardOpenOption.CREATE);
         if ((flags & O_TRUNC) != 0 && write) options.add(StandardOpenOption.TRUNCATE_EXISTING);
-        if (share != 0) Sharing.add(options, (share & NOSHARE_READ) != 0, (share & NOSHARE_WRITE) != 0);
+        Sharing.add(options, (share & NOSHARE_READ) != 0, (share & NOSHARE_WRITE) != 0);
         try {
             return own(FileChannel.open(p, options), p);
         } catch (IOException | UnsupportedOperationException x) {
@@ -251,6 +251,9 @@ final class FileSys {
     private static final class Sharing {
         static void add(Set<OpenOption> options, boolean read, boolean write) {
             try {
+                // Windows' C library, native ooRexx's, never shares the deletion (or renaming)
+                // of an open file; java.nio does
+                options.add(com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE);
                 if (read) options.add(com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ);
                 if (write) options.add(com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE);
             } catch (LinkageError x) {
