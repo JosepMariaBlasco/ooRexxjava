@@ -31,13 +31,16 @@ import java.util.concurrent.atomic.AtomicInteger;
  * it with its own standard streams, so a command gets the client's terminal, pipes and
  * files as natively, but for those the program captures ({@link Host#commandRun}).
  * {@code 'K'} (int id, int signal): signal that command. {@code 'G'} (int echo): read a
- * key from the client's terminal, without waiting for Enter (SysGetKey). {@code 'X'} (int code, long -1):
+ * key from the client's terminal, without waiting for Enter (SysGetKey). {@code 'A'}: how much of its standard
+ * input is there (LINES(), CHARS()). {@code 'X'} (int code, long -1):
  * the end.
  *
  * <p>From the client: {@code 'S'} (int signal), as in the other mode. {@code 'I'} (int
  * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error,
  * -2 a signal ended it.
  * {@code 'G'} (int key): the key (a byte), or what {@link Terminal} says when there is none.
+ * {@code 'A'} (int bytes): what is there to read without waiting; on Windows, where
+ * LINES() natively waits for a pipe's first data or its end, so does the answer.
  * {@code 'o'} and {@code 'e'} (int id, int length, bytes): a command's captured output
  * and error. {@code 'D'} (int id, int status): the command ended (its exit code, 128+n
  * for a signal n; {@link #NOT_STARTED} if it could not be started: on Windows an exit
@@ -162,7 +165,7 @@ final class Relay {
     private static final byte[] CLOSED = new byte[0], ERROR = new byte[0], SIGNAL = new byte[0];
 
     final class In extends InputStream {
-        private byte[] left;                     // what a read asked for and did not take
+        private volatile byte[] left;                     // what a read asked for and did not take
         private int at;
         private int asked;                       // 'R' frames not answered yet
 
@@ -205,10 +208,40 @@ final class Relay {
             return n;
         }
 
-        @Override public synchronized int available() { return left == null ? 0 : left.length - at; }
+        /** Not synchronized: another thread may be waiting in a read. */
+        @Override public int available() throws IOException {
+            byte[] l = left;
+            int n = l == null ? 0 : l.length - at;
+            return n > 0 ? n : there();
+        }
 
         /** Whether there is input read before, or asked for, which comes before any key. */
         synchronized boolean pending() { return left != null || asked > 0; }
+    }
+
+    /** The answers to the 'A' frames; GONE when the client goes away. */
+    private final LinkedBlockingQueue<Integer> theres = new LinkedBlockingQueue<>();
+    private final Object there = new Object();
+    private boolean thereAsked;                  // an 'A' frame not answered yet
+
+    /** What the client has to read. One question at a time. */
+    private int there() throws IOException {
+        synchronized (there) {
+            if (!thereAsked) {
+                send(ByteBuffer.allocate(1).put((byte) 'A').flip());
+                thereAsked = true;
+            }
+            int n;
+            try {
+                n = theres.take();
+            } catch (InterruptedException x) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+            if (n == GONE) { theres.add(GONE); return 0; }
+            thereAsked = false;
+            return n;
+        }
     }
 
     /** The keys of the 'G' frames; GONE when the client goes away. */
@@ -323,6 +356,8 @@ final class Relay {
                     answers.add(n == -2 ? SIGNAL : n < 0 ? ERROR : w.bytes(n));
                 } else if (t == 'G') {
                     keys.add(w.readInt());
+                } else if (t == 'A') {
+                    theres.add(Math.max(0, w.readInt()));
                 } else if (t == 'o' || t == 'e') {
                     int id = w.readInt(), n = w.readInt();
                     if (n < 0 || n > CHUNK) throw new IOException("bad length " + n);
@@ -343,6 +378,7 @@ final class Relay {
             closed = true;
             answers.add(CLOSED);
             keys.add(GONE);
+            theres.add(GONE);
             for (Command cmd : commands.values()) cmd.done.completeExceptionally(new IOException("closed"));
         }
     }

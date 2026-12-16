@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -438,6 +439,17 @@ static void stop_in_background(void) {
     if (front > 0 && front != getpgrp()) kill(0, SIGTTIN);
 }
 
+/* 'A': what there is to read without waiting (LINES(), CHARS(): FIONREAD) */
+static int32_t input_there(void) {
+    struct stat st;
+    if (fstat(0, &st) == 0 && S_ISREG(st.st_mode)) {       /* FIONREAD is an int: 2 GB */
+        off_t at = lseek(0, 0, SEEK_CUR), left = st.st_size - at;
+        return at < 0 || left <= 0 ? 0 : left > INT32_MAX ? INT32_MAX : (int32_t)left;
+    }
+    int n = 0;
+    return ioctl(0, FIONREAD, &n) < 0 || n < 0 ? 0 : n;
+}
+
 /*
  * The relayed run: frames from the server (our output, reads of our input, commands to
  * run) and to it (signals, what we read, the commands' captured output and end), until
@@ -546,6 +558,12 @@ static int relay_run(int s) {
         case 'G':
             if (read32(s, &a) < 0 || key_start(s, a) < 0) goto gone;
             break;
+        case 'A': {
+            a = input_there();
+            unsigned char m[5] = { 'A', a >> 24, a >> 16, a >> 8, a };
+            if (write_all(s, m, sizeof m) < 0) goto gone;
+            break;
+        }
         case 'C':
             if (start_command(s) < 0) goto gone;
             break;

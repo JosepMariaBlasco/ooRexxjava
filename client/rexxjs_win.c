@@ -41,6 +41,7 @@
 #include <shellapi.h>
 #include <tlhelp32.h>
 #include <stdint.h>
+#include <conio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -399,12 +400,40 @@ static int read_key(int echo) {
     return k;
 }
 
-static int key_answer(int32_t key) {
-    unsigned char m[5] = { 'G', (unsigned char)(key >> 24), (unsigned char)(key >> 16), (unsigned char)(key >> 8), (unsigned char)key };
+static int answer(unsigned char type, int32_t key) {
+    unsigned char m[5] = { type, (unsigned char)(key >> 24), (unsigned char)(key >> 16), (unsigned char)(key >> 8), (unsigned char)key };
     EnterCriticalSection(&wlock);
     int r = send_all(m, 5);
     LeaveCriticalSection(&wlock);
     return r;
+}
+
+/*
+ * 'A': what there is to read (LINES(), CHARS()), as native ooRexx for Windows takes it
+ * (SysFile::hasData()): a console, whether a key was typed; a pipe, waiting for its first
+ * data or its end; a file, what is left of it.
+ */
+static volatile LONG there_want;
+
+static int32_t input_there(void) {
+    DWORD mode, n = 0;
+    LARGE_INTEGER size, at, zero = { .QuadPart = 0 };
+    switch (GetFileType(hin)) {
+    case FILE_TYPE_DISK:
+        if (!GetFileSizeEx(hin, &size) || !SetFilePointerEx(hin, zero, &at, FILE_CURRENT)) return 0;
+        size.QuadPart -= at.QuadPart;
+        return size.QuadPart <= 0 ? 0 : size.QuadPart > INT32_MAX ? INT32_MAX : (int32_t)size.QuadPart;
+    case FILE_TYPE_PIPE:
+        for (DWORD ms = 1; PeekNamedPipe(hin, NULL, 0, NULL, &n, NULL); ms = ms < 16 ? ms * 2 : 16) {
+            if (n > 0) return n > INT32_MAX ? INT32_MAX : (int32_t)n;
+            Sleep(ms);
+        }
+        return 0;                           /* no one writes to it any more */
+    case FILE_TYPE_CHAR:
+        return GetConsoleMode(hin, &mode) && _kbhit() ? 1 : 0;
+    default:
+        return 0;
+    }
 }
 
 static DWORD WINAPI stdin_reader(LPVOID unused) {
@@ -412,7 +441,8 @@ static DWORD WINAPI stdin_reader(LPVOID unused) {
     for (;;) {
         WaitForSingleObject(want_event, INFINITE);
         LONG key = InterlockedExchange(&key_want, 0);
-        if (key && key_answer(read_key(key == 2)) < 0) return 0;
+        if (key && answer('G', read_key(key == 2)) < 0) return 0;
+        if (InterlockedExchange(&there_want, 0) && answer('A', input_there()) < 0) return 0;
         LONG max = InterlockedExchange(&want, 0);
         if (max == 0) continue;
         DWORD n = 0;
@@ -684,6 +714,10 @@ static int relay(void) {
         case 'G':
             if (read32(&a) < 0) goto gone;
             InterlockedExchange(&key_want, a ? 2 : 1);
+            SetEvent(want_event);
+            break;
+        case 'A':
+            InterlockedExchange(&there_want, 1);
             SetEvent(want_event);
             break;
         case 'C':

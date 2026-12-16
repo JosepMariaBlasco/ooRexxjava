@@ -1,5 +1,6 @@
 package rexxjvm;
 
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -32,14 +33,15 @@ final class SignalInput extends InputStream {
     }
 
     private final Path path;
-    private final InputStream plain;
+    /** Only asked what is there (LINES(), CHARS(): FIONREAD); a channel of a pipe says 0. */
+    private final FileInputStream there;
     private FileChannel main, others;
     /** The main thread is in a read, or about to be. */
     private boolean waiting;
 
-    private SignalInput(Path path, InputStream plain) {
+    private SignalInput(Path path) throws IOException {
         this.path = path;
-        this.plain = plain;
+        there = new FileInputStream(path.toFile());      // another user's terminal (su): not allowed
     }
 
     /** The input that path (/proc/PID/fd/0) names, if it is of the kind this is for; else plain. */
@@ -48,9 +50,7 @@ final class SignalInput extends InputStream {
         try {
             String at = Files.readSymbolicLink(path).toString();
             if (!at.startsWith("pipe:[") && !Terminal.named(at)) return plain;
-            SignalInput in = new SignalInput(path, plain);
-            in.main = in.open();               // another user's terminal (su): not allowed
-            return in;
+            return new SignalInput(path);
         } catch (IOException | RuntimeException x) {
             return plain;
         }
@@ -97,9 +97,10 @@ final class SignalInput extends InputStream {
         }
     }
 
-    @Override public int available() throws IOException { return plain.available(); }
+    @Override public int available() throws IOException { return there.available(); }
 
     @Override public synchronized void close() throws IOException {
+        there.close();
         if (main != null) main.close();
         if (others != null) others.close();
     }
