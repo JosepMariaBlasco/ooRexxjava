@@ -922,12 +922,13 @@ on Windows (without `ADDRESS`) 40 of 41 (run 49600582320): `SysSleep`. The whole
 repeated.
 
 Trunk r14101 (15/12/2026) is that patch, committed by the user and checked byte for byte:
-r14099 plus the patch, file by file. It is the base now.
+r14099 plus the patch, file by file.
 
-`patches/0001-wasm-windows-links.patch` (15/12/2026) is not in trunk yet: links and files
-in use on a Windows host (below, "RexxUtil and the host"). With it, the related groups of
-the suite (test/trunk r14098), Windows, Java 25: 62 of 64, the two that failed before
-(`ADDRESS`, `SysSleep`).
+Trunk r14108 (16/12/2026) has our next patch, `wasm-windows-links`: links and files in use
+on a Windows host (below, "RexxUtil and the host"), committed by the user and checked byte
+for byte. It is the base now, and `patches/` is empty again. With the patch, the
+related groups of the suite (test/trunk r14098), Windows, Java 25: 62 of 64, the two that
+failed before (`ADDRESS`, `SysSleep`).
 
 ## RexxUtil and the host
 
@@ -948,7 +949,7 @@ not the program's `PID`; and where the client's streams are relayed (always on W
 `SysGetKey` needs Enter. On macOS (not tried) `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
-`results/links-r14101/`), with `patches/0001` over r14101: a broken link is deleted, a
+`results/links-r14101/`), since r14108: a broken link is deleted, a
 junction is a link, a link to a directory is a directory also when what it names does not
 exist, and copying a file that is open in a stream is error 32. One difference left:
 `SysFileCopy` of a broken link whose target's directory does not exist either gives 2 (3).
@@ -964,7 +965,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 15/12/2026:** `wasi-java-rexxutil` is trunk's r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 16/12/2026:** `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
