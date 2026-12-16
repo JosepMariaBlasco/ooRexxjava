@@ -1,0 +1,15 @@
+linein, trapped              3  ^CHALT rc=<NOTREADY> l=LIT|
+linein, not trapped          252  ^C  1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|     1 *-* l = linein();|Error 4 running REXX line 1459:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|
+pull                         3  ^CHALT|
+parse linein                 3  ^CHALT|
+charin                       3  ^CHALT|
+.input~linein                3  ^CHALT|
+lines()                      0  lines 0|^C
+half a line, then a new one  3  ^CHALT|state NOTREADY|new|m=<>|
+then a command reads         3  ^CHALT|uno|x=uno|dos|m=<>|
+call on halt                 3  ^CHALT|l=<> NOTREADY|uno|m=<>|dos|
+two threads                  3  ^CHALT|uno|  1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|     5 *-* l = linein();|Error 4 running REXX line 1459:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|
+notready trapped             3  ^CHALT|
+state                        3  ^CNOTREADY|NOTREADY:EOF||uno|m=<u> READY:|
+twice                        3  ^CHALT|^CHALT|uno|l=<> NOTREADY:EOF|
+pulls                        3  ^CHALT|l=<>|uno|l=<>|dos|l=<>|tres|

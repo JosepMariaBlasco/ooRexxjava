@@ -209,6 +209,8 @@ final class Run {
     final java.nio.channels.FileChannel inFile;
     /** The relay of a server's client (Options.relay); null if none. */
     final Relay relay;
+    /** The standard input, if a signal ends its reads that way; else null. */
+    private final SignalInput signalInput;
     final Memory memory;
     final ImportValues imports;
     private final WasiPreview1 wasi;
@@ -352,7 +354,12 @@ final class Run {
         } else {
             ob.withDirectory("/", Path.of("/"));
         }
+        // the process's own too, where a signal can end its reads (SignalInput)
+        InputStream stdin = in != null ? in
+            : process && !embedded ? SignalInput.of(Path.of("/proc/self/fd/0"), System.in) : System.in;
+        signalInput = stdin instanceof SignalInput ? (SignalInput) stdin : null;
         if (in != null) ob.withStdin(new KeepOpenIn(in), o.inTty);
+        else if (signalInput != null) ob.withStdin(new KeepOpenIn(stdin), Terminal.terminal(0) == 1);
         if (out != null) ob.withStdout(new KeepOpenOut(out), o.outTty);
         if (err != null) ob.withStderr(new KeepOpenOut(err), o.errTty);
         // A Java host (the embedded mode, JSR-223): the interpreter's directory goes first
@@ -552,6 +559,7 @@ final class Run {
         signalCount++;
         if (signalWaiting) {
             signals.offer(number);
+            if (signalInput != null) signalInput.signal();
         } else if (process) {
             System.out.flush();
             restoreTerminal();
@@ -596,6 +604,9 @@ final class Run {
         }
         Runtime.getRuntime().halt(70);
     }
+
+    /** Whether the calling thread is the run's main one, which natively gets the signals. */
+    boolean isMain() { return Thread.currentThread() == mainThread; }
 
     boolean ended() { return ended; }
 
@@ -677,8 +688,16 @@ final class Run {
     }
 
     /** Streams WASI closes when the run ends: the caller's stay open. */
-    private static final class KeepOpenIn extends FilterInputStream {
+    private final class KeepOpenIn extends FilterInputStream {
         KeepOpenIn(InputStream in) { super(in); }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            try {
+                return super.read(b, off, len);
+            } catch (SignalInput.Ended x) {
+                awaitHalts();                 // the HALT comes before the next clause
+                throw x;
+            }
+        }
         @Override public void close() {}
     }
 

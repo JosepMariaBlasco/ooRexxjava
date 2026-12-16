@@ -5,7 +5,7 @@ import pty, os, sys, time, select, tempfile
 def program(text):
     f = tempfile.NamedTemporaryFile("w", suffix=".rex", delete=False); f.write(text); f.close(); return f.name
 rexx = " ".join(sys.argv[1:]); fails = 0
-def case(name, text, steps, *expected, after="", known=False):
+def case(name, text, steps, *expected, after=""):
     """steps: (what to wait for, what to type then); then what the output must have"""
     global fails
     pid, fd = pty.fork()
@@ -30,15 +30,14 @@ def case(name, text, steps, *expected, after="", known=False):
     try: os.kill(pid, 9)
     except OSError: pass
     os.waitpid(pid, 0)
-    print("ok  " if ok else "known" if known else "FAIL", name)
-    if not ok and not known: fails += 1; print(out.decode(errors="replace"))
+    print("ok  " if ok else "FAIL", name)
+    if not ok: fails += 1; print(out.decode(errors="replace"))
 case("a command opens /dev/tty", 'say "go"; "read x < /dev/tty; echo got=$x"\n', [(b"go\r", b"abc\n")], b"got=abc\r")
 case("a command reads the terminal", 'say "go"; "head -1 | tr a-z A-Z"; parse pull l; say "pull="l\n', [(b"go\r", b"abc\n"), (b"ABC\r", b"def\n")], b"pull=def\r")
 case("Ctrl-Z in a command, the shell, fg", 'say "go"; "read x; echo got=$x"\n',
      [(b"go\r", b"\x1a"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r")
 case("Ctrl-C in a command: HALT", 'signal on halt; say "go"; "sleep 20"; say "no"; exit\nhalt: say "HA"||"LT"\n', [(b"go\r", b"\x03")], b"HALT\r")
-case("Ctrl-C in LINEIN: HALT", 'signal on halt; say "go"; l = linein(); say "no"; exit\nhalt: say "HA"||"LT"\n', [(b"go\r", b"\x03")], b"HALT\r",
-     known=True)                            # only once the line comes (natively at once)
+case("Ctrl-C in LINEIN: HALT", 'signal on halt; say "go"; l = linein(); say "no"; exit\nhalt: say "HA"||"LT"\n', [(b"go\r", b"\x03")], b"HALT\r")
 case("Ctrl-D: the end of the input", 'say "go"; l = linein(); say "lines="lines() "["l"]"\n', [(b"go\r", b"\x04")], b"lines=0 []\r")
 case("in the background, reading: stopped, then fg", 'say "go"; l = linein(); say "got="l\n',
      [(b"go\r", b"\n"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", after=" &")

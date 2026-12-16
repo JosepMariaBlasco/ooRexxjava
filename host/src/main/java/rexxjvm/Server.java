@@ -268,7 +268,8 @@ public final class Server {
                     while (answer.hasRemaining()) c.write(answer);
                     return;
                 }
-                o.in = Channels.newInputStream(in);
+                o.in = SignalInput.of(Path.of(proc + 0), Channels.newInputStream(in));
+                open.add(o.in);
                 o.out = Channels.newOutputStream(out);
                 o.err = Channels.newOutputStream(err);
                 o.cmdIn = ProcessBuilder.Redirect.from(new File(proc + 0));

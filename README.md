@@ -964,9 +964,11 @@ In a warm JVM (`REXXJ_SERVER`): `SysSetPriority` is an error (95), since it woul
 program's; `PTIME` is that of the program's own threads; and a command's parent is the server,
 not the program's `PID`. `SysGetKey` needs no Enter there either, with any Java version on
 Windows: where the client's streams are relayed (always on Windows, and on macOS, not tried),
-the client reads the key (`Relay.java`, frame `G`); on Linux too. Ctrl-C while `LINEIN` waits for a
-line of the terminal is a HALT only when the line comes, with or without a warm JVM (natively at
-once). On Windows Ctrl-C while it waits is a HALT
+the client reads the key (`Relay.java`, frame `G`); on Linux too. A signal that comes while
+the main thread waits for a line of the terminal or of a pipe (`LINEIN`, `PULL`, `CHARIN`) ends
+the read, as natively: NOTREADY, and the HALT at once (Linux, with or without a warm JVM:
+`SignalInput.java`; in the warm JVM with a terminal, the client's answer; `tests/rexxutil/halt-read.py`,
+the same as native's line for line). Not a read of `/dev/tty` opened by its name. On Windows Ctrl-C while it waits is a HALT
 only when a key comes. On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,

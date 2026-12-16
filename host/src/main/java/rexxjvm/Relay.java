@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>From the server: {@code 'O'} and {@code 'E'} (int length, bytes): for the client's
  * standard output and error. {@code 'R'} (int max): read once, up to max bytes, from the
- * client's standard input: the client reads only what the program asks for, so what
+ * client's standard input (-max: and a signal ends the read, not on Windows): the client reads only what the program asks for, so what
  * follows it (a command, the next program) finds the rest, as natively. {@code 'C'} (int
  * id, argv, environment, directory, int flags, input): run a command; the client starts
  * it with its own standard streams, so a command gets the client's terminal, pipes and
@@ -35,7 +35,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the end.
  *
  * <p>From the client: {@code 'S'} (int signal), as in the other mode. {@code 'I'} (int
- * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error.
+ * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error,
+ * -2 a signal ended it.
  * {@code 'G'} (int key): the key (a byte), or what {@link Terminal} says when there is none.
  * {@code 'o'} and {@code 'e'} (int id, int length, bytes): a command's captured output
  * and error. {@code 'D'} (int id, int status): the command ended (its exit code, 128+n
@@ -158,7 +159,7 @@ final class Relay {
 
     /** What the 'I' frames bring; CLOSED when the client goes away. */
     private final LinkedBlockingQueue<byte[]> answers = new LinkedBlockingQueue<>();
-    private static final byte[] CLOSED = new byte[0], ERROR = new byte[0];
+    private static final byte[] CLOSED = new byte[0], ERROR = new byte[0], SIGNAL = new byte[0];
 
     final class In extends InputStream {
         private byte[] left;                     // what a read asked for and did not take
@@ -175,7 +176,11 @@ final class Relay {
             if (left == null) {
                 // a read interrupted before its answer came leaves it asked: wait for that one
                 if (asked == 0) {
-                    send(ByteBuffer.allocate(5).put((byte) 'R').putInt(Math.min(len, CHUNK)).flip());
+                    // natively a signal goes to the main thread, and ends its read (SignalInput)
+                    Run run = Run.current();
+                    int max = Math.min(len, CHUNK);
+                    boolean signals = !WinPath.WINDOWS && run != null && run.isMain();
+                    send(ByteBuffer.allocate(5).put((byte) 'R').putInt(signals ? -max : max).flip());
                     asked++;
                 }
                 byte[] a;
@@ -187,6 +192,7 @@ final class Relay {
                 }
                 asked--;
                 if (a == CLOSED) { answers.add(CLOSED); throw new IOException("the client went away"); }
+                if (a == SIGNAL) throw new SignalInput.Ended();
                 if (a == ERROR) throw new IOException("the client could not read its standard input");
                 if (a.length == 0) return -1;
                 left = a;
@@ -314,7 +320,7 @@ final class Relay {
                 } else if (t == 'I') {
                     int n = w.readInt();
                     if (n > CHUNK) throw new IOException("bad length " + n);
-                    answers.add(n < 0 ? ERROR : w.bytes(n));
+                    answers.add(n == -2 ? SIGNAL : n < 0 ? ERROR : w.bytes(n));
                 } else if (t == 'G') {
                     keys.add(w.readInt());
                 } else if (t == 'o' || t == 'e') {

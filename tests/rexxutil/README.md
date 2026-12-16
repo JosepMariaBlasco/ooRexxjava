@@ -6,6 +6,8 @@ Run each with native ooRexx and with `dist/rexxj` (also with `REXXJ_SERVER=1`) a
   Ctrl-C while it waits (HALT, exit 7), and the terminal put back.
 - `getkey-stop.py REXX`: Ctrl-Z while it waits, then `fg`.
 - `linein-stop.py REXX`: Ctrl-Z while `LINEIN` waits, a command in the shell, then `fg`.
+- `halt-read.py REXX`: Ctrl-C while `LINEIN`, `PULL`, `CHARIN` wait for the terminal; native's
+  output (r14061) is `halt-read.out`.
 - `getkey-two.py REXX`: two terminals at once in one warm JVM (also with `REXXJ_SERVER_RELAY=1`,
   as the others).
 - `process.rex`: `SysQueryProcess`, `SysSetPriority`, the umask, the functions that are not there.

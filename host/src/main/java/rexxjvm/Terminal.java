@@ -44,10 +44,15 @@ final class Terminal {
         if (WinPath.WINDOWS) return Win32.console(fd);
         try {
             String at = Files.readSymbolicLink(Path.of("/proc/self/fd/" + fd)).toString();
-            return at.startsWith("/dev/pts/") || at.startsWith("/dev/tty") || at.equals("/dev/console") ? 1 : 0;
+            return named(at) ? 1 : 0;
         } catch (IOException | UnsupportedOperationException x) {
             return -1;                        // no /proc
         }
+    }
+
+    /** Whether a device's name is a terminal's. */
+    static boolean named(String device) {
+        return device.startsWith("/dev/pts/") || device.startsWith("/dev/tty") || device.equals("/dev/console");
     }
 
     static int readKey(boolean echo) {

@@ -446,6 +446,7 @@ static void stop_in_background(void) {
 static int relay_run(int s) {
     static char buf[64 << 10];
     int32_t want = 0;                   /* an 'R' to answer: how much, at most */
+    int want_signal = 0;                /* and whether a signal ends it, as natively (EINTR) */
     relay_sock = s;
     for (;;) {
         struct pollfd p[64];
@@ -478,6 +479,10 @@ static int relay_run(int s) {
                     unsigned char m[5] = { 'S', 0, 0, 0, sig };
                     write_all(s, m, 5);
                     if (key_wanted && key_answer(s, KEY_END) < 0) goto gone;
+                    if (want > 0 && want_signal) {
+                        want = 0;
+                        if (frame(s, 'I', 0, NULL, -2) < 0) goto gone;
+                    }
                 }
             }
         }
@@ -533,6 +538,8 @@ static int relay_run(int s) {
             break;
         case 'R':
             if (read32(s, &a) < 0) goto gone;
+            want_signal = a < 0;
+            if (a < 0) a = a < -(int32_t)sizeof buf ? (int32_t)sizeof buf : -a;
             want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
             stop_in_background();
             break;
@@ -568,6 +575,20 @@ static int relay(int s) {
 }
 
 /* ---- main ---- */
+
+/* A FIFO with a name (mkfifo): the server cannot open it again as it does a pipe, since
+   that waits for someone at the other end, who may have finished already. */
+static int named_fifo(int fd, const struct stat *st) {
+#ifdef __linux__
+    char link[32], at[8];
+    if (!S_ISFIFO(st->st_mode)) return 0;
+    snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+    return readlink(link, at, sizeof at) > 0 && at[0] == '/';
+#else
+    (void)fd; (void)st;
+    return 0;
+#endif
+}
 
 /*
  * rexxjs --orx-stdin-at OFFSET REPORT COMMAND [ARGS...]: what the server runs a
@@ -704,6 +725,7 @@ int main(int argc, char **argv) {
         if (isatty(fd)) kind[fd] = 'T';
         if (fd == 0 && kind[0] == 'T') relayed = 1;
         if (kind[fd] == 'T') continue;
+        if (named_fifo(fd, &st)) relayed = 1;
         if (S_ISREG(st.st_mode)) {
             kind[fd] = 'F';
             offset[fd] = lseek(fd, 0, SEEK_CUR);

@@ -1,0 +1,106 @@
+package rexxjvm;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.AsynchronousCloseException;
+import java.nio.channels.ClosedByInterruptException;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
+/**
+ * A standard input whose reads a signal ends, as natively: there {@code read()} fails
+ * (EINTR), and LINEIN, PULL... give way to the HALT at once, without waiting for a line.
+ *
+ * <p>Java starts an interrupted {@code read()} again, so System.in cannot do it; but
+ * closing a channel wakes the thread that is blocked in it. So the terminal, or the pipe,
+ * is opened again by its name in {@code /proc}, and the signal closes that channel, not
+ * the process's descriptor; the next read opens another. Nothing is lost: what has not
+ * been read stays in the terminal or the pipe. Only the main thread's reads, since natively
+ * the signal goes to that thread: the others have a channel of their own.
+ *
+ * <p>Not for a regular file (its reads do not wait, and the new descriptor would have an
+ * offset of its own) nor a named FIFO (opening it waits for a writer). Linux only.
+ */
+final class SignalInput extends InputStream {
+    /** A signal ended the read. */
+    static final class Ended extends IOException {
+        private static final long serialVersionUID = 1;
+        Ended() { super("a signal ended the read"); }
+    }
+
+    private final Path path;
+    private final InputStream plain;
+    private FileChannel main, others;
+    /** The main thread is in a read, or about to be. */
+    private boolean waiting;
+
+    private SignalInput(Path path, InputStream plain) {
+        this.path = path;
+        this.plain = plain;
+    }
+
+    /** The input that path (/proc/PID/fd/0) names, if it is of the kind this is for; else plain. */
+    static InputStream of(Path path, InputStream plain) {
+        if (WinPath.WINDOWS) return plain;
+        try {
+            String at = Files.readSymbolicLink(path).toString();
+            if (!at.startsWith("pipe:[") && !Terminal.named(at)) return plain;
+            SignalInput in = new SignalInput(path, plain);
+            in.main = in.open();               // another user's terminal (su): not allowed
+            return in;
+        } catch (IOException | RuntimeException x) {
+            return plain;
+        }
+    }
+
+    private FileChannel open() throws IOException { return FileChannel.open(path, StandardOpenOption.READ); }
+
+    /** A signal has come: it ends the main thread's read. */
+    synchronized void signal() {
+        if (!waiting) return;
+        try { main.close(); } catch (IOException x) { /* closed anyway */ }
+    }
+
+    @Override public int read() throws IOException {
+        byte[] b = new byte[1];
+        return read(b, 0, 1) < 0 ? -1 : b[0] & 0xff;
+    }
+
+    @Override public int read(byte[] b, int off, int len) throws IOException {
+        if (len == 0) return 0;
+        Run run = Run.current();
+        boolean isMain = run != null && run.isMain();
+        FileChannel c;
+        synchronized (this) {
+            if (isMain) {
+                if (main == null || !main.isOpen()) main = open();
+                c = main;
+                waiting = true;
+            } else {
+                if (others == null || !others.isOpen()) others = open();
+                c = others;
+            }
+        }
+        try {
+            return c.read(ByteBuffer.wrap(b, off, len));
+        } catch (ClosedByInterruptException x) {
+            throw x;                           // the run ends
+        } catch (AsynchronousCloseException x) {
+            throw new Ended();
+        } catch (java.nio.channels.ClosedChannelException x) {
+            throw new Ended();                 // the signal came just before the read
+        } finally {
+            if (isMain) synchronized (this) { waiting = false; }
+        }
+    }
+
+    @Override public int available() throws IOException { return plain.available(); }
+
+    @Override public synchronized void close() throws IOException {
+        if (main != null) main.close();
+        if (others != null) others.close();
+    }
+}
