@@ -367,14 +367,58 @@ static HANDLE want_event;
 static volatile LONG want;
 static char inbuf[64 << 10];
 
+/*
+ * SysGetKey ('G'): a key from the console, without waiting for Enter, as Win32.readKey()
+ * does it in a JVM of its own: the console's lines and echo are off meanwhile, and the
+ * echo is made here. Ctrl+C is still a signal, which comes when the wait ends.
+ */
+#define KEY_END -1                      /* Terminal.java */
+#define KEY_NO_WAY -2
+static volatile LONG key_want;          /* 1: without echo; 2: with it */
+static DWORD key_before;
+static volatile LONG key_mode_set;      /* the console is as a key wants it, not as it was */
+
+static void key_mode_back(void) {
+    if (InterlockedExchange(&key_mode_set, 0)) SetConsoleMode(hin, key_before);
+}
+
+static int read_key(int echo) {
+    if (!GetConsoleMode(hin, &key_before)) return KEY_END;
+    InterlockedExchange(&key_mode_set, 1);
+    if (!SetConsoleMode(hin, key_before & ~(DWORD)(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT))) {
+        InterlockedExchange(&key_mode_set, 0);
+        return KEY_NO_WAY;
+    }
+    unsigned char k;
+    DWORD n = 0;
+    SetLastError(0);
+    BOOL ok = ReadFile(hin, &k, 1, &n, NULL);
+    key_mode_back();
+    if (!ok || n == 0) return KEY_END;      /* Ctrl+C ended it, or the console went away */
+    if (echo && k >= ' ') WriteFile(hout, &k, 1, &n, NULL);
+    return k;
+}
+
+static int key_answer(int32_t key) {
+    unsigned char m[5] = { 'G', (unsigned char)(key >> 24), (unsigned char)(key >> 16), (unsigned char)(key >> 8), (unsigned char)key };
+    EnterCriticalSection(&wlock);
+    int r = send_all(m, 5);
+    LeaveCriticalSection(&wlock);
+    return r;
+}
+
 static DWORD WINAPI stdin_reader(LPVOID unused) {
     (void)unused;
     for (;;) {
         WaitForSingleObject(want_event, INFINITE);
+        LONG key = InterlockedExchange(&key_want, 0);
+        if (key && key_answer(read_key(key == 2)) < 0) return 0;
+        LONG max = InterlockedExchange(&want, 0);
+        if (max == 0) continue;
         DWORD n = 0;
         int32_t r;
         for (;;) {
-            if (ReadFile(hin, inbuf, (DWORD)want, &n, NULL)) {
+            if (ReadFile(hin, inbuf, (DWORD)max, &n, NULL)) {
                 /* Ctrl+C during a console read: no data, and no end of file; the HALT
                    comes as a signal */
                 if (n == 0 && GetLastError() == ERROR_OPERATION_ABORTED) { SetLastError(0); Sleep(50); continue; }
@@ -637,6 +681,11 @@ static int relay(void) {
             want = a < 1 ? 1 : a > (int32_t)sizeof inbuf ? (int32_t)sizeof inbuf : a;
             SetEvent(want_event);
             break;
+        case 'G':
+            if (read32(&a) < 0) goto gone;
+            InterlockedExchange(&key_want, a ? 2 : 1);
+            SetEvent(want_event);
+            break;
         case 'C':
             if (start_command() < 0) goto gone;
             break;
@@ -854,5 +903,7 @@ int wmain(int argc, wchar_t **wargv) {
         fprintf(stderr, "rexxjs: the server went away\n");
         return 70;
     }
-    ExitProcess((UINT)relay());
+    int rc = relay();
+    key_mode_back();                        /* the run ended while it waited for a key */
+    ExitProcess((UINT)rc);
 }

@@ -229,6 +229,8 @@ final class Run {
     volatile int signalCount;
     /** Puts the terminal back as it was, while SysGetKey() waits for a key (Terminal); null: nothing to do. */
     volatile Runnable terminal;
+    /** One key at a time (Terminal): a run's terminal has one set of settings. */
+    final Object key = new Object();
 
     /**
      * A server's run: the processor time, user and system in nanoseconds, of its threads

@@ -30,11 +30,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * id, argv, environment, directory, int flags, input): run a command; the client starts
  * it with its own standard streams, so a command gets the client's terminal, pipes and
  * files as natively, but for those the program captures ({@link Host#commandRun}).
- * {@code 'K'} (int id, int signal): signal that command. {@code 'X'} (int code, long -1):
+ * {@code 'K'} (int id, int signal): signal that command. {@code 'G'} (int echo): read a
+ * key from the client's terminal, without waiting for Enter (SysGetKey). {@code 'X'} (int code, long -1):
  * the end.
  *
  * <p>From the client: {@code 'S'} (int signal), as in the other mode. {@code 'I'} (int
  * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error.
+ * {@code 'G'} (int key): the key (a byte), or what {@link Terminal} says when there is none.
  * {@code 'o'} and {@code 'e'} (int id, int length, bytes): a command's captured output
  * and error. {@code 'D'} (int id, int status): the command ended (its exit code, 128+n
  * for a signal n; {@link #NOT_STARTED} if it could not be started: on Windows an exit
@@ -51,7 +53,7 @@ final class Relay {
     private volatile boolean closed;
 
     /** The client's standard input, standard output and error, for the run. */
-    final InputStream in = new In();
+    final In in = new In();
     final OutputStream out = new Out('O'), err = new Out('E');
 
     Relay(SocketChannel c) {
@@ -198,6 +200,38 @@ final class Relay {
         }
 
         @Override public synchronized int available() { return left == null ? 0 : left.length - at; }
+
+        /** Whether there is input read before, or asked for, which comes before any key. */
+        synchronized boolean pending() { return left != null || asked > 0; }
+    }
+
+    /** The keys of the 'G' frames; GONE when the client goes away. */
+    private final LinkedBlockingQueue<Integer> keys = new LinkedBlockingQueue<>();
+    private static final int GONE = Integer.MIN_VALUE;
+    private boolean keyAsked;                    // a 'G' frame not answered yet
+
+    /**
+     * A key, read by the client, which has the terminal: the byte, {@link Terminal#END} or
+     * {@link Terminal#NO_WAY}. One at a time (Run.key).
+     */
+    int readKey(boolean echo) {
+        try {
+            if (in.pending()) return in.read();
+            // a wait interrupted before its answer came leaves it asked: wait for that one
+            if (!keyAsked) {
+                send(ByteBuffer.allocate(5).put((byte) 'G').putInt(echo ? 1 : 0).flip());
+                keyAsked = true;
+            }
+            int key = keys.take();
+            if (key == GONE) { keys.add(GONE); return Terminal.END; }
+            keyAsked = false;
+            return key;
+        } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+            return Terminal.END;
+        } catch (IOException x) {
+            return Terminal.END;
+        }
     }
 
     // ---- commands ---------------------------------------------------------------------
@@ -281,6 +315,8 @@ final class Relay {
                     int n = w.readInt();
                     if (n > CHUNK) throw new IOException("bad length " + n);
                     answers.add(n < 0 ? ERROR : w.bytes(n));
+                } else if (t == 'G') {
+                    keys.add(w.readInt());
                 } else if (t == 'o' || t == 'e') {
                     int id = w.readInt(), n = w.readInt();
                     if (n < 0 || n > CHUNK) throw new IOException("bad length " + n);
@@ -300,6 +336,7 @@ final class Relay {
         } finally {
             closed = true;
             answers.add(CLOSED);
+            keys.add(GONE);
             for (Command cmd : commands.values()) cmd.done.completeExceptionally(new IOException("closed"));
         }
     }

@@ -399,11 +399,40 @@ static void reap(void) {
 }
 
 /*
+ * SysGetKey ('G'): a key from the terminal, without waiting for Enter, and without echo
+ * if not asked for; the terminal is put back once the key comes, a signal ends the wait
+ * (after it has been sent on: a HALT, as natively), or the run ends.
+ */
+#define KEY_END -1                      /* Terminal.java */
+#define KEY_NO_WAY -2
+static int key_wanted;
+static struct termios key_before, key_raw;
+
+static int key_answer(int s, int32_t key) {
+    if (key_wanted) tcsetattr(0, TCSANOW, &key_before);
+    key_wanted = 0;
+    unsigned char m[5] = { 'G', key >> 24, key >> 16, key >> 8, key };
+    return write_all(s, m, sizeof m);
+}
+
+static int key_start(int s, int echo) {
+    if (tcgetattr(0, &key_before) < 0) return key_answer(s, KEY_NO_WAY);
+    key_raw = key_before;
+    key_raw.c_lflag &= ~(tcflag_t)ICANON;
+    if (!echo) key_raw.c_lflag &= ~(tcflag_t)ECHO;
+    key_raw.c_cc[VMIN] = 1;
+    key_raw.c_cc[VTIME] = 0;
+    if (tcsetattr(0, TCSANOW, &key_raw) < 0) return key_answer(s, KEY_NO_WAY);
+    key_wanted = 1;
+    return 0;
+}
+
+/*
  * The relayed run: frames from the server (our output, reads of our input, commands to
  * run) and to it (signals, what we read, the commands' captured output and end), until
  * its 'X'. Returns the exit code, or 70 if the server went away.
  */
-static int relay(int s) {
+static int relay_run(int s) {
     static char buf[64 << 10];
     int32_t want = 0;                   /* an 'R' to answer: how much, at most */
     relay_sock = s;
@@ -413,7 +442,7 @@ static int relay(int s) {
         int n = 0;
         p[n++] = (struct pollfd){ s, POLLIN, 0 };
         p[n++] = (struct pollfd){ sigpipe_fds[0], POLLIN, 0 };
-        if (want > 0) p[n++] = (struct pollfd){ 0, POLLIN, 0 };
+        if (want > 0 || key_wanted) p[n++] = (struct pollfd){ 0, POLLIN, 0 };
         int fixed = n;
         for (command *c = commands; c && n < 61; c = c->next) {
             if (c->out >= 0) { who[n] = c; p[n++] = (struct pollfd){ c->out, POLLIN, 0 }; }
@@ -430,13 +459,22 @@ static int relay(int s) {
             unsigned char sig;
             if (read(sigpipe_fds[0], &sig, 1) == 1) {
                 if (sig == SIGCHLD) reap();
-                else {
+                else if (sig == SIGCONT) {
+                    /* stopped and continued: the shell has put its own settings */
+                    if (key_wanted) tcsetattr(0, TCSANOW, &key_raw);
+                } else {
                     unsigned char m[5] = { 'S', 0, 0, 0, sig };
                     write_all(s, m, 5);
+                    if (key_wanted && key_answer(s, KEY_END) < 0) goto gone;
                 }
             }
         }
-        if (want > 0 && (p[2].revents & (POLLIN | POLLHUP | POLLERR))) {
+        if (key_wanted && (p[2].revents & (POLLIN | POLLHUP | POLLERR))) {
+            unsigned char k;
+            ssize_t r = read(0, &k, 1);
+            if (r < 0 && (errno == EINTR || errno == EAGAIN)) { /* again */ }
+            else if (key_answer(s, r == 1 ? k : KEY_END) < 0) goto gone;
+        } else if (want > 0 && (p[2].revents & (POLLIN | POLLHUP | POLLERR))) {
             ssize_t r = read(0, buf, (size_t)want);
             if (r < 0 && (errno == EINTR || errno == EAGAIN)) { /* again */ }
             else {
@@ -485,6 +523,9 @@ static int relay(int s) {
             if (read32(s, &a) < 0) goto gone;
             want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
             break;
+        case 'G':
+            if (read32(s, &a) < 0 || key_start(s, a) < 0) goto gone;
+            break;
         case 'C':
             if (start_command(s) < 0) goto gone;
             break;
@@ -505,6 +546,12 @@ static int relay(int s) {
 gone:
     fprintf(stderr, "rexxjs: the server went away\n");
     return 70;
+}
+
+static int relay(int s) {
+    int rc = relay_run(s);
+    if (key_wanted) tcsetattr(0, TCSANOW, &key_before);      /* the run ended while it waited */
+    return rc;
 }
 
 /* ---- main ---- */
@@ -585,7 +632,8 @@ static int request(int s, char **argv, const char *kind, const int64_t *offset, 
     return r;
 }
 
-/* relayed, a command's end comes as SIGCHLD; a broken pipe to one, as EPIPE */
+/* relayed, a command's end comes as SIGCHLD, and our going on after a stop as SIGCONT
+   (key_start()); a broken pipe to a command, as EPIPE */
 static void relay_signals(void) {
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
@@ -593,6 +641,7 @@ static void relay_signals(void) {
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
     sigaction(SIGCHLD, &sa, NULL);
+    sigaction(SIGCONT, &sa, NULL);
     sa.sa_handler = SIG_IGN;
     sa.sa_flags = 0;
     sigaction(SIGPIPE, &sa, &pipe_was);

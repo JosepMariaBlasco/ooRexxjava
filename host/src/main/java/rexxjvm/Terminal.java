@@ -20,7 +20,8 @@ import java.util.List;
  * <p>Java has no way to set a terminal. On Unix {@code stty} does it, on the standard input
  * (the client's, in a warm JVM), as {@code SysGetKey()} does natively: no lines, and no
  * echo if not asked for; then it is put back as it was. On Windows, {@link Win32} (Java 22
- * and later). Without them the key needs Enter, as before.
+ * and later). Without them the key needs Enter, as before. Where a client's streams are
+ * relayed, the client reads the key ({@link Relay#readKey}).
  */
 final class Terminal {
     private Terminal() {}
@@ -49,15 +50,13 @@ final class Terminal {
         }
     }
 
-    /** One key at a time: the terminal's settings are one. */
-    private static final Object KEY = new Object();
-
     static int readKey(boolean echo) {
         Run run = Run.current();
-        if (run == null || run.relay != null) return NO_WAY;       // the client has the terminal
+        if (run == null) return NO_WAY;
         InputStream in = run.in != null ? run.in : System.in;
         run.flush();
-        synchronized (KEY) {
+        synchronized (run.key) {
+            if (run.relay != null) return run.relay.readKey(echo);  // the client has the terminal
             if (WinPath.WINDOWS) return run.in != null ? NO_WAY : Win32.readKey(in, echo);
             if (run.in != null && run.cmdIn == null) return NO_WAY;
             ProcessBuilder.Redirect tty = run.cmdIn != null ? run.cmdIn : ProcessBuilder.Redirect.INHERIT;
