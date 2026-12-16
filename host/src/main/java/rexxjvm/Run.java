@@ -227,6 +227,26 @@ final class Run {
     volatile int lastSignal;
     /** How many signals the run has got: one ends SysGetKey()'s wait (Terminal). */
     volatile int signalCount;
+    /** How many of them the program's signal thread has dealt with (Host.signalWait). */
+    private int signalsDone;
+
+    synchronized void signalDone() {
+        signalsDone++;
+        notifyAll();
+    }
+
+    /**
+     * Waits, a second at most, until the HALT of every signal so far is posted: what a
+     * signal has interrupted must not go on before it, or the program runs a clause more.
+     */
+    synchronized void awaitHalts() {
+        long end = System.nanoTime() + 1_000_000_000L;
+        try {
+            for (long left; signalsDone < signalCount && !ended() && (left = (end - System.nanoTime()) / 1_000_000) > 0; ) wait(left);
+        } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+        }
+    }
     /** Puts the terminal back as it was, while SysGetKey() waits for a key (Terminal); null: nothing to do. */
     volatile Runnable terminal;
     /** One key at a time (Terminal): a run's terminal has one set of settings. */

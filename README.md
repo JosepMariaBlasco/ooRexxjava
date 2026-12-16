@@ -944,9 +944,11 @@ What the host does not tell is an error, never a made-up value (oorexxwasm's rul
 | New files and directories | the mode asked for, less the program's umask | |
 
 In a warm JVM (`REXXJ_SERVER`): `SysSetPriority` is an error (95), since it would be every
-program's; `PTIME` is that of the program's own threads; a command's parent is the server,
-not the program's `PID`; and where the client's streams are relayed (always on Windows)
-`SysGetKey` needs Enter. On macOS (not tried) `PTIME` and `PMEM` are errors.
+program's; `PTIME` is that of the program's own threads; and a command's parent is the server,
+not the program's `PID`. `SysGetKey` needs no Enter there either, with any Java version on
+Windows: where the client's streams are relayed (always on Windows, and on macOS, not tried),
+the client reads the key (`Relay.java`, frame `G`). On Windows Ctrl-C while it waits is a HALT
+only when a key comes. On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
 `results/links-r14101/`), since r14108: a broken link is deleted, a

@@ -53,6 +53,12 @@ final class Terminal {
     static int readKey(boolean echo) {
         Run run = Run.current();
         if (run == null) return NO_WAY;
+        int key = readKey(run, echo);
+        if (key == END) run.awaitHalts();                       // a signal has ended the wait
+        return key;
+    }
+
+    private static int readKey(Run run, boolean echo) {
         InputStream in = run.in != null ? run.in : System.in;
         run.flush();
         synchronized (run.key) {

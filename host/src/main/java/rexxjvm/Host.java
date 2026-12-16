@@ -229,6 +229,7 @@ final class Host {
             return -1;
         }
         run.signalWaiting = true;
+        if (last >= 0) run.signalDone();
         try {
             int sig = run.signals.take();
             run.lastSignal = sig;
