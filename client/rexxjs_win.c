@@ -409,9 +409,9 @@ static int answer(unsigned char type, int32_t key) {
 }
 
 /*
- * 'A': what there is to read (LINES(), CHARS()), as native ooRexx for Windows takes it
- * (SysFile::hasData()): a console, whether a key was typed; a pipe, waiting for its first
- * data or its end; a file, what is left of it.
+ * 'A': what there is to read without waiting (LINES(), CHARS()): a console, whether a key
+ * was typed; a pipe, what is in it (natively too a slow writer's pipe is 0 lines); a file,
+ * what is left of it.
  */
 static volatile LONG there_want;
 
@@ -424,11 +424,8 @@ static int32_t input_there(void) {
         size.QuadPart -= at.QuadPart;
         return size.QuadPart <= 0 ? 0 : size.QuadPart > INT32_MAX ? INT32_MAX : (int32_t)size.QuadPart;
     case FILE_TYPE_PIPE:
-        for (DWORD ms = 1; PeekNamedPipe(hin, NULL, 0, NULL, &n, NULL); ms = ms < 16 ? ms * 2 : 16) {
-            if (n > 0) return n > INT32_MAX ? INT32_MAX : (int32_t)n;
-            Sleep(ms);
-        }
-        return 0;                           /* no one writes to it any more */
+        if (!PeekNamedPipe(hin, NULL, 0, NULL, &n, NULL)) return 0;
+        return n > INT32_MAX ? INT32_MAX : (int32_t)n;
     case FILE_TYPE_CHAR:
         return GetConsoleMode(hin, &mode) && _kbhit() ? 1 : 0;
     default:

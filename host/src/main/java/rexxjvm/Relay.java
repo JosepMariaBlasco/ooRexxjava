@@ -39,8 +39,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error,
  * -2 a signal ended it.
  * {@code 'G'} (int key): the key (a byte), or what {@link Terminal} says when there is none.
- * {@code 'A'} (int bytes): what is there to read without waiting; on Windows, where
- * LINES() natively waits for a pipe's first data or its end, so does the answer.
+ * {@code 'A'} (int bytes): what is there to read without waiting.
  * {@code 'o'} and {@code 'e'} (int id, int length, bytes): a command's captured output
  * and error. {@code 'D'} (int id, int status): the command ended (its exit code, 128+n
  * for a signal n; {@link #NOT_STARTED} if it could not be started: on Windows an exit

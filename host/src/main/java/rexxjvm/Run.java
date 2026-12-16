@@ -360,8 +360,6 @@ final class Run {
         signalInput = stdin instanceof SignalInput ? (SignalInput) stdin : null;
         if (in != null) ob.withStdin(new KeepOpenIn(in), o.inTty);
         else if (signalInput != null) ob.withStdin(new KeepOpenIn(stdin), Terminal.terminal(0) == 1);
-        else if (WinPath.WINDOWS && process && !embedded && Terminal.terminal(0) == 0)
-            ob.withStdin(new KeepOpenIn(new WaitIn(stdin)), false);
         if (out != null) ob.withStdout(new KeepOpenOut(out), o.outTty);
         if (err != null) ob.withStderr(new KeepOpenOut(err), o.errTty);
         // A Java host (the embedded mode, JSR-223): the interpreter's directory goes first
@@ -701,24 +699,6 @@ final class Run {
             }
         }
         @Override public void close() {}
-    }
-
-    /**
-     * Windows' standard input, not a terminal: LINES() and CHARS() wait for a pipe's first
-     * data, or its end, as natively there (SysFile::hasData()). in is buffered (System.in).
-     */
-    private static final class WaitIn extends FilterInputStream {
-        WaitIn(InputStream in) { super(in); }
-        @Override public int available() throws IOException {
-            int n = super.available();
-            if (n > 0 || !markSupported()) return n;
-            synchronized (in) {
-                mark(1);
-                if (read() < 0) return 0;
-                reset();
-            }
-            return super.available();
-        }
     }
 
     private static final class KeepOpenOut extends FilterOutputStream {

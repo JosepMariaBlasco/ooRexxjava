@@ -968,7 +968,11 @@ the client reads the key (`Relay.java`, frame `G`); on Linux too. A signal that 
 the main thread waits for a line of the terminal or of a pipe (`LINEIN`, `PULL`, `CHARIN`) ends
 the read, as natively: NOTREADY, and the HALT at once (Linux, with or without a warm JVM:
 `SignalInput.java`; in the warm JVM with a terminal, the client's answer; `tests/rexxutil/halt-read.py`,
-the same as native's line for line). Not a read of `/dev/tty` opened by its name. On Windows Ctrl-C while it waits is a HALT
+the same as native's line for line). Not a read of `/dev/tty` opened by its name. `LINES()` and
+`CHARS()` of the standard input say whether there is something to read now, as natively, in a warm
+JVM too since 16/12/2026 (they were always 0 there for a pipe, and for a file where the streams are
+relayed, so that `do while lines()` read nothing): `tests/server/lines.py`, `tests/windows/lines.rex`.
+Natively `CHARS()` of a regular file is what is left of it, here 1. On Windows Ctrl-C while it waits is a HALT
 only when a key comes. On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
