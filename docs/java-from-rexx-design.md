@@ -576,7 +576,8 @@ The first use of runs: a minimal server and client, meant for the suite first.
 
   Step 2, *the streams relayed through the socket* (03/11/2026): the mode for
   systems with no `/proc/PID/fd` (macOS, Windows), on Linux with
-  `REXXJ_SERVER_RELAY` set. The request ends with the mode, `'P'` or `'R'`
+  `REXXJ_SERVER_RELAY` set (since 16/12/2026 also when the standard input is a
+  terminal: README.md). The request ends with the mode, `'P'` or `'R'`
   (`"RXJ2"`); relayed, the socket then carries frames both ways
   (`host/.../Relay.java` has them):
   - *Output* as `'O'`/`'E'` frames that the client writes to its own fd 1 and 2:

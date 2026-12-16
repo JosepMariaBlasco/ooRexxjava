@@ -10,7 +10,8 @@
  * if there is none, it is started, detached. The client sends its arguments,
  * environment (with its directory first in PATH, as rexxj does), current directory,
  * pid and ppid, and what its standard streams are. On Linux the server opens them
- * itself as /proc/PID/fd/0, 1, 2 (the same user may); elsewhere, or on Linux when
+ * itself as /proc/PID/fd/0, 1, 2 (the same user may); elsewhere, or on Linux when the
+ * standard input is a terminal (which only we may read: main()) or
  * REXXJ_SERVER_RELAY is set, they are relayed through the socket, and the client runs
  * the program's commands itself, with its own streams (relay(); Relay.java). SIGINT,
  * SIGTERM and SIGHUP are sent on to the program (a HALT, as natively); the client exits
@@ -428,6 +429,16 @@ static int key_start(int s, int echo) {
 }
 
 /*
+ * In the background, a read of the terminal stops the job at once (SIGTTIN); ours would
+ * come only when something is typed, since we wait for input with poll(): so we do it.
+ * Where the signal is ignored, or there is no shell to go on, the read then fails (EIO).
+ */
+static void stop_in_background(void) {
+    pid_t front = isatty(0) ? tcgetpgrp(0) : -1;
+    if (front > 0 && front != getpgrp()) kill(0, SIGTTIN);
+}
+
+/*
  * The relayed run: frames from the server (our output, reads of our input, commands to
  * run) and to it (signals, what we read, the commands' captured output and end), until
  * its 'X'. Returns the exit code, or 70 if the server went away.
@@ -462,6 +473,7 @@ static int relay_run(int s) {
                 else if (sig == SIGCONT) {
                     /* stopped and continued: the shell has put its own settings */
                     if (key_wanted) tcsetattr(0, TCSANOW, &key_raw);
+                    else if (want > 0) stop_in_background();     /* bg, not fg */
                 } else {
                     unsigned char m[5] = { 'S', 0, 0, 0, sig };
                     write_all(s, m, 5);
@@ -522,6 +534,7 @@ static int relay_run(int s) {
         case 'R':
             if (read32(s, &a) < 0) goto gone;
             want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
+            stop_in_background();
             break;
         case 'G':
             if (read32(s, &a) < 0 || key_start(s, a) < 0) goto gone;
@@ -670,7 +683,10 @@ int main(int argc, char **argv) {
     /* rexxjs --orx-server-stop: ends this build's server (and the programs it runs) */
     int stop = argv[1] && strcmp(argv[1], "--orx-server-stop") == 0;
 
-    /* relayed: where there is no /proc to open our streams through, or when asked */
+    /* relayed: where there is no /proc to open our streams through, when asked, or when
+       the standard input is a terminal: a server that reads it goes on reading while we
+       are stopped (Ctrl-Z) or in the background, and takes what is typed in the shell;
+       and so do the commands it runs, which are in no job of the shell's */
 #ifdef __linux__
     const char *rv = getenv("REXXJ_SERVER_RELAY");
     int relayed = rv && *rv;
@@ -679,14 +695,16 @@ int main(int argc, char **argv) {
 #endif
 
     /* the standard streams: kinds and offsets; closed, or a socket unless relayed: rexxj */
-    char kind[3];
+    char kind[3] = { 0 };
     int64_t offset[3];
     for (int fd = 0; fd < 3; fd++) {
         struct stat st;
         if ((fstat(fd, &st) < 0 || (S_ISSOCK(st.st_mode) && !relayed)) && !stop) fallback(argv);
         offset[fd] = -1;
         if (isatty(fd)) kind[fd] = 'T';
-        else if (S_ISREG(st.st_mode)) {
+        if (fd == 0 && kind[0] == 'T') relayed = 1;
+        if (kind[fd] == 'T') continue;
+        if (S_ISREG(st.st_mode)) {
             kind[fd] = 'F';
             offset[fd] = lseek(fd, 0, SEEK_CUR);
         } else kind[fd] = 'P';

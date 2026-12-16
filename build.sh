@@ -116,7 +116,7 @@ cp "$HERE/host/target/rexxj.jar" dist/
 cp "$HERE/launchers/unix/rexxj" dist/rexxj
 chmod +x dist/rexxj
 # rexxjs: built on Linux only for now (the server opens the client's streams as
-# /proc/PID/fd/N, or with REXXJ_SERVER_RELAY they are relayed through the socket, the
+# /proc/PID/fd/N, or with a terminal or REXXJ_SERVER_RELAY they are relayed through the socket, the
 # mode macOS and Windows will need: client/rexxjs.c); without a C compiler, or
 # elsewhere, there is none and rexxj runs as usual
 rm -f dist/rexxjs

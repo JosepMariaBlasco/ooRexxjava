@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * A server's run whose client's standard streams are relayed through the socket, where
  * the server cannot open them itself (no {@code /proc/PID/fd}: macOS, Windows; on Linux
- * when the client asks, {@code REXXJ_SERVER_RELAY}). After the request, the socket
+ * when its standard input is a terminal, or {@code REXXJ_SERVER_RELAY} is set). After the request, the socket
  * carries frames, a type byte and its fields (big-endian; {@link Server} has the request).
  *
  * <p>From the server: {@code 'O'} and {@code 'E'} (int length, bytes): for the client's

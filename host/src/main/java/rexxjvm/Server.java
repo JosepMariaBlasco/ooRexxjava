@@ -52,8 +52,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * it answers {@code 'N'} instead (same length) before running anything, and the client
  * asks again, relayed.
  *
- * <p>{@code 'R'}, relayed (where there is no {@code /proc}; on Linux when the client is
- * asked to, {@code REXXJ_SERVER_RELAY}): the streams go through the socket as frames,
+ * <p>{@code 'R'}, relayed (where there is no {@code /proc}; on Linux when the client's
+ * standard input is a terminal, which only the client may read: it is the one the shell
+ * stops; or when it is asked to, {@code REXXJ_SERVER_RELAY}): the streams go through the socket as frames,
  * and the client runs the program's commands itself ({@link Relay}); it ends with the
  * same {@code 'X'}.
  *

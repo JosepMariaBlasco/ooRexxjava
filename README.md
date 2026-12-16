@@ -374,10 +374,14 @@ on Windows `rexxjs.exe`, below).
 run of its own (above); the server opens the client's standard streams itself
 (`/proc/PID/fd/0`, `1`, `2`), the client sends its signals on (a HALT, as
 natively) and exits with the program's exit code. Where there is no `/proc`
-(macOS, Windows), or on Linux with `REXXJ_SERVER_RELAY` set, the streams are
+(macOS, Windows), or on Linux when the standard input is a terminal or
+`REXXJ_SERVER_RELAY` is set, the streams are
 relayed through the socket instead, and the client itself runs the commands
 the program issues, with its own standard streams, so they get its terminal,
-pipes and files as natively (`host/.../Relay.java`). The first `rexxjs` starts the
+pipes and files as natively (`host/.../Relay.java`). A terminal is read by the client
+alone since 16/12/2026: a server that read it went on reading while the client was stopped
+(Ctrl-Z) or in the background, and took about half of what was typed in the shell; its
+commands could not open `/dev/tty` either (`tests/server/terminal.py`). The first `rexxjs` starts the
 server, detached (`$TMPDIR/.ooRexx-jvm-USER-server-KEY`, one per user and
 build, its output in `….log`); it ends after 15 minutes with nothing running
 (`-Drexxjvm.server.idle`, seconds, in `REXXJ_JAVA_OPTIONS`). When it cannot do
@@ -939,7 +943,9 @@ missing file 2). The whole suite, test/trunk r14112, in the warm JVM: Linux **43
 `SysSleep`, `rexxhide` and `rexxpaws`, as before. `File` passes on both with the new
 `test_list_by_the_name_of_a_link` (a junction on Windows), and `tests/windows/links.rex`
 says the same as on r14108's patch (run 49815524189). test/trunk r14114's `SysFileXXX` (two new
-tests of #2249) passes too, on Linux in both modes and on Windows (run 49817488519).
+tests of #2249) passes too, on Linux in both modes and on Windows (run 49817488519). With the
+streams relayed (`REXXJ_SERVER_RELAY=1`, what a terminal has now), Linux **440 of 459**
+(`suite-jvm-r14113-relay.csv`): all but ooSockets'.
 
 ## RexxUtil and the host
 
@@ -958,7 +964,9 @@ In a warm JVM (`REXXJ_SERVER`): `SysSetPriority` is an error (95), since it woul
 program's; `PTIME` is that of the program's own threads; and a command's parent is the server,
 not the program's `PID`. `SysGetKey` needs no Enter there either, with any Java version on
 Windows: where the client's streams are relayed (always on Windows, and on macOS, not tried),
-the client reads the key (`Relay.java`, frame `G`). On Windows Ctrl-C while it waits is a HALT
+the client reads the key (`Relay.java`, frame `G`); on Linux too. Ctrl-C while `LINEIN` waits for a
+line of the terminal is a HALT only when the line comes, with or without a warm JVM (natively at
+once). On Windows Ctrl-C while it waits is a HALT
 only when a key comes. On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
