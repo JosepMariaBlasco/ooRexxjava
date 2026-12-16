@@ -938,7 +938,8 @@ missing file 2). The whole suite, test/trunk r14112, in the warm JVM: Linux **43
 `suite-jvm-r14113-windows-java25.csv`), besides ooSockets' 19 `ADDRESS` (UNC, Endive #357),
 `SysSleep`, `rexxhide` and `rexxpaws`, as before. `File` passes on both with the new
 `test_list_by_the_name_of_a_link` (a junction on Windows), and `tests/windows/links.rex`
-says the same as on r14108's patch (run 49815524189).
+says the same as on r14108's patch (run 49815524189). test/trunk r14114's `SysFileXXX` (two new
+tests of #2249) passes too, on Linux in both modes and on Windows (run 49817488519).
 
 ## RexxUtil and the host
 
