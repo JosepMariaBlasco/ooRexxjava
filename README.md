@@ -926,9 +926,19 @@ r14099 plus the patch, file by file.
 
 Trunk r14108 (16/12/2026) has our next patch, `wasm-windows-links`: links and files in use
 on a Windows host (below, "RexxUtil and the host"), committed by the user and checked byte
-for byte. It is the base now, and `patches/` is empty again. With the patch, the
+for byte; `patches/` is empty again. With the patch, the
 related groups of the suite (test/trunk r14098), Windows, Java 25: 62 of 64, the two that
 failed before (`ADDRESS`, `SysSleep`).
+
+The base is r14113 since 16/12/2026 (bugs #2246 to #2249, in Unix's code, which `JAVA`
+compiles too: on Linux `SysFileDelete` of a broken link is 0 now, it was 13, and of a
+missing file 2). The whole suite, test/trunk r14112, in the warm JVM: Linux **439 of 459**
+(`suite-jvm-r14113-server.csv`), besides ooSockets' 19 only `SysQueryProcess`'s
+`test_pid_is_this_process`; Windows **436 of 459** (run 49815519609,
+`suite-jvm-r14113-windows-java25.csv`), besides ooSockets' 19 `ADDRESS` (UNC, Endive #357),
+`SysSleep`, `rexxhide` and `rexxpaws`, as before. `File` passes on both with the new
+`test_list_by_the_name_of_a_link` (a junction on Windows), and `tests/windows/links.rex`
+says the same as on r14108's patch (run 49815524189).
 
 ## RexxUtil and the host
 
