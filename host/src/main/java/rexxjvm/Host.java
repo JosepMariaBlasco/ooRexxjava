@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The functions the launcher gives the module (import module {@code "rexxjvm"}), behind
@@ -210,9 +211,73 @@ final class Host {
                 }
             }
             run.signalsWanted = true;
+            if (!WinPath.WINDOWS) installProbe(signal, handlerType);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
             // no sun.misc.Signal: no signals for the program
         }
+    }
+
+    // SIGURG, which nobody sends us and whose default is to be ignored: awaitSignals()
+    private static volatile Runnable raiseProbe;
+    private static final Object PROBE = new Object();
+    private static final java.util.concurrent.Semaphore probed = new java.util.concurrent.Semaphore(0);
+
+    private static void installProbe(Class<?> signal, Class<?> handlerType) {
+        try {
+            Object handler = java.lang.reflect.Proxy.newProxyInstance(Host.class.getClassLoader(),
+                new Class<?>[] { handlerType }, (proxy, method, args) -> {
+                    if (!method.getName().equals("handle")) return null;
+                    // the signals dispatched before this one have their threads, perhaps
+                    // not finished (the JDK's names: sun.misc.Signal, "SIGINT handler")
+                    Thread[] all = new Thread[64];
+                    int n = Thread.currentThread().getThreadGroup().enumerate(all, false);
+                    for (int i = 0; i < n; i++) {
+                        String name = all[i].getName();
+                        if (name.equals("SIGINT handler") || name.equals("SIGTERM handler") || name.equals("SIGHUP handler"))
+                            all[i].join(1000);
+                    }
+                    probed.release();
+                    return null;
+                });
+            Object urg = signal.getConstructor(String.class).newInstance("URG");
+            signal.getMethod("handle", signal, handlerType).invoke(null, urg, handler);
+            java.lang.reflect.Method raise = signal.getMethod("raise", signal);
+            raiseProbe = () -> {
+                try {
+                    raise.invoke(null, urg);
+                } catch (ReflectiveOperationException x) {
+                    probed.release();
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException x) {
+            // without it a command's end may be seen before its Ctrl-C
+        }
+    }
+
+    /**
+     * A command has ended: if a signal came while it ran (a terminal's Ctrl-C goes to both),
+     * the HALT must be posted before the program goes on, as natively, where the handler runs
+     * before waitpid() returns. The JVM gives a signal later, through its dispatcher and a new
+     * thread for each, and a command that the signal ended could be seen first: a clause more
+     * ran, or the HALT came inside it. So send ourselves a signal through the same
+     * dispatcher, which takes the lower numbers first: when it arrives, so have the others.
+     */
+    static void awaitSignals(Run run) {
+        if (run == null) return;
+        Runnable raise = raiseProbe;
+        if (raise != null && run.signalWaiting) {
+            synchronized (PROBE) {
+                probed.drainPermits();
+                raise.run();
+                try {
+                    probed.tryAcquire(1, TimeUnit.SECONDS);
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+        run.awaitHalts();
     }
 
     /**
@@ -305,6 +370,7 @@ final class Host {
             run.flush();                          // what the interpreter wrote comes first
             try {
                 int rc = run.relay.command(argv, env, cwd, input, out, err && !(out && same), out && same, rs);
+                run.awaitHalts();      // the client tells a signal before the command's end
                 return rc == Relay.NOT_STARTED ? UNKNOWN_COMMAND : rc;
             } catch (IOException x) {
                 return UNKNOWN_COMMAND;           // the client went away, or the run is ending
@@ -375,6 +441,7 @@ final class Host {
         try {
             rc = p.waitFor();
             for (Thread t : new Thread[] { feeder, outReader, errReader }) if (t != null) t.join();
+            awaitSignals(run);
         } catch (InterruptedException x) {
             p.destroy();
             if (report != null) report.delete();

@@ -209,7 +209,10 @@ static void forward(int sig) {
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;
+    /* a terminal's Ctrl-C goes to the command too: if its end has come as well when we get
+       to run, the signal is told first (of two pending, the last one's handler runs first) */
     sigemptyset(&sa.sa_mask);
+    sigaddset(&sa.sa_mask, SIGCHLD);
     sa.sa_flags = SA_RESTART;
     sigaction(sig, &sa, NULL);
 }

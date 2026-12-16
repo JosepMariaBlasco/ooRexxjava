@@ -32,7 +32,13 @@ SIGINT (Ctrl-C), SIGTERM and SIGHUP raise HALT in the running program, as
 natively; a second one while the program has not yet seen the first HALT (a
 program hung where it never looks, waiting on a semaphore, say) ends the
 process, 128 + the signal's number, where natively only SIGKILL would
-(`tests/halt.sh`). When no more threads can be created (a process limit, memory),
+(`tests/halt.sh`). Ctrl-C in a terminal while a command runs: the HALT comes before the
+next clause, however the command ends, as natively (Linux, with or without a warm JVM, since
+16/12/2026; before, most of the times, the program ran some clauses more, or the HALT came inside
+one of them and was not trapped). The JVM gives a signal later than the system does, so after each
+command the launcher sends itself a SIGURG, which goes through the same queue, and waits for it
+(`Host.awaitSignals()`: some 0.35 ms per command; `tests/server/command-ctrl-c.py`). Not on
+Windows, where it has not been measured. When no more threads can be created (a process limit, memory),
 `START` and the like fail with Rexx's Error 48.1, as natively; an
 `OutOfMemoryError` or another `VirtualMachineError` that kills any thread ends
 the process at once with 70, instead of leaving the other threads waiting for it. A Java program can host the interpreter (see *Rexx from Java* below, and JSR-223), and Rexx can use Java through BSF4ooRexx, unchanged. ooRexx's official test suite (test/trunk
