@@ -32,14 +32,16 @@ import java.util.concurrent.atomic.AtomicInteger;
  * files as natively, but for those the program captures ({@link Host#commandRun}).
  * {@code 'K'} (int id, int signal): signal that command. {@code 'G'} (int echo): read a
  * key from the client's terminal, without waiting for Enter (SysGetKey). {@code 'A'}: how much of its standard
- * input is there (LINES(), CHARS()). {@code 'X'} (int code, long -1):
+ * input is there (LINES(), CHARS()). {@code 'P'} (long at): its standard input, a regular
+ * file: move it to at, if not -1, and say where it is. {@code 'X'} (int code, long -1):
  * the end.
  *
  * <p>From the client: {@code 'S'} (int signal), as in the other mode. {@code 'I'} (int
  * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error,
  * -2 a signal ended it.
  * {@code 'G'} (int key): the key (a byte), or what {@link Terminal} says when there is none.
- * {@code 'A'} (int bytes): what is there to read without waiting.
+ * {@code 'A'} (int bytes): what is there to read without waiting. {@code 'P'} (long
+ * position, long size): the file; -1, an error.
  * {@code 'o'} and {@code 'e'} (int id, int length, bytes): a command's captured output
  * and error. {@code 'D'} (int id, int status): the command ended (its exit code, 128+n
  * for a signal n; {@link #NOT_STARTED} if it could not be started: on Windows an exit
@@ -214,6 +216,10 @@ final class Relay {
             return n > 0 ? n : there();
         }
 
+        /** What was read and not taken. */
+        synchronized int unread() { return left == null ? 0 : left.length - at; }
+        synchronized void forget() { left = null; }
+
         /** Whether there is input read before, or asked for, which comes before any key. */
         synchronized boolean pending() { return left != null || asked > 0; }
     }
@@ -240,6 +246,48 @@ final class Relay {
             if (n == GONE) { theres.add(GONE); return 0; }
             thereAsked = false;
             return n;
+        }
+    }
+
+    /** The client's standard input is a regular file, and where it was when the client asked. */
+    boolean isFile;
+    long fileAt;
+    /** The answers to the 'P' frames: position and size; NOWHERE when the client went away. */
+    private final LinkedBlockingQueue<long[]> places = new LinkedBlockingQueue<>();
+    private static final long[] NOWHERE = new long[0];
+    private int placesAsked;                     // 'P' frames not answered yet
+
+    /** The client's standard input as a file; null if it is not one. */
+    StdinFile file() {
+        if (!isFile) return null;
+        return new StdinFile() {
+            @Override long position() throws IOException { return place(-1)[0]; }
+            @Override void position(long at) throws IOException { place(at); }
+            @Override long size() throws IOException { return place(-1)[1]; }
+        }.begin(fileAt);
+    }
+
+    /** Moves the client's file to at, if not -1; where it is then, and its size. */
+    private long[] place(long at) throws IOException {
+        synchronized (in) {                      // not between a read and its answer
+            int ahead = in.unread();
+            if (at >= 0) in.forget();
+            // a question interrupted before its answer came: that answer is not ours
+            send(ByteBuffer.allocate(9).put((byte) 'P').putLong(at).flip());
+            placesAsked++;
+            long[] p;
+            try {
+                do {
+                    p = places.take();
+                    if (p == NOWHERE) { places.add(NOWHERE); throw new IOException("the client went away"); }
+                } while (--placesAsked > 0);
+            } catch (InterruptedException x) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+            if (p[0] < 0) throw new IOException("the client could not place its standard input");
+            if (at < 0) p[0] -= ahead;
+            return p;
         }
     }
 
@@ -357,6 +405,8 @@ final class Relay {
                     keys.add(w.readInt());
                 } else if (t == 'A') {
                     theres.add(Math.max(0, w.readInt()));
+                } else if (t == 'P') {
+                    places.add(new long[] { w.readLong(), w.readLong() });
                 } else if (t == 'o' || t == 'e') {
                     int id = w.readInt(), n = w.readInt();
                     if (n < 0 || n > CHUNK) throw new IOException("bad length " + n);
@@ -378,6 +428,7 @@ final class Relay {
             answers.add(CLOSED);
             keys.add(GONE);
             theres.add(GONE);
+            places.add(NOWHERE);
             for (Command cmd : commands.values()) cmd.done.completeExceptionally(new IOException("closed"));
         }
     }

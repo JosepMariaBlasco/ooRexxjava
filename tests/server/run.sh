@@ -49,9 +49,8 @@ check "System.err" "java: System.err" "$(cat "$T/e.txt")"
 seq 1 100000 > "$T/in.txt"
 REXXJ_SERVER= "$D/rexx" stdin-cmd.rex < "$T/in.txt" > "$T/direct.txt"
 "$D/rexx" stdin-cmd.rex < "$T/in.txt" > "$T/server.txt"
-# rexxj's commands share the JVM's descriptor, after its 8 KB buffer; the server's
-# share the program's, after the interpreter's 4 KB read: lines differ, the shape not
-check "a command's standard input (direct)" "rexx: 1||1861|rexx: 2|rexx: 3" "$(tr '\n' '|' < "$T/direct.txt" | sed 's/|$//')"
+# the commands share the program's descriptor, after the interpreter's 4 KB read: as natively
+check "a command's standard input (direct)" "rexx: 1|1|1042|rexx: 2|rexx: 3" "$(tr '\n' '|' < "$T/direct.txt" | sed 's/|$//')"
 check "a command's standard input (server)" "rexx: 1|1|1042|rexx: 2|rexx: 3" "$(tr '\n' '|' < "$T/server.txt" | sed 's/|$//')"
 
 check "captured streams" "50000 line 50000 | 300000 300000 | 3 1 err" "$("$D/rexx" capture.rex)"

@@ -245,6 +245,8 @@ public final class Server {
                 relay = new Relay(c);
                 open.add(relay::close);
                 o.relay = relay;
+                relay.isFile = kind[0] == 'F';
+                relay.fileAt = offset[0];
                 o.in = relay.in;
                 o.out = relay.out;
                 o.err = relay.err;
