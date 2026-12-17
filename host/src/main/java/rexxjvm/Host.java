@@ -219,6 +219,7 @@ final class Host {
 
     // SIGURG, which nobody sends us and whose default is to be ignored: awaitSignals()
     private static volatile Runnable raiseProbe;
+    private static final int CONTROL_C_EXIT = 0xC000013A;      // STATUS_CONTROL_C_EXIT
     private static final Object PROBE = new Object();
     private static final java.util.concurrent.Semaphore probed = new java.util.concurrent.Semaphore(0);
 
@@ -262,8 +263,18 @@ final class Host {
      * ran, or the HALT came inside it. So send ourselves a signal through the same
      * dispatcher, which takes the lower numbers first: when it arrives, so have the others.
      */
-    static void awaitSignals(Run run) {
+    static void awaitSignals(Run run, int rc, int before) {
         if (run == null) return;
+        // Windows has no SIGURG, but a command that Ctrl+C ended says so: it went to every
+        // process of the console, so ours is on its way (a second at most, if it was not)
+        if (WinPath.WINDOWS && rc == CONTROL_C_EXIT && run.process && run.signalWaiting) {
+            try {
+                for (int i = 0; run.signalCount == before && i < 1000; i++) Thread.sleep(1);
+            } catch (InterruptedException x) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
         Runnable raise = raiseProbe;
         if (raise != null && run.signalWaiting) {
             synchronized (PROBE) {
@@ -421,6 +432,7 @@ final class Host {
         // what the interpreter wrote so far must come before the command's output
         if (run != null) run.flush();
         else { System.out.flush(); System.err.flush(); }
+        int signals = run == null ? 0 : run.signalCount;
         Process p;
         try {
             p = pb.start();
@@ -441,7 +453,7 @@ final class Host {
         try {
             rc = p.waitFor();
             for (Thread t : new Thread[] { feeder, outReader, errReader }) if (t != null) t.join();
-            awaitSignals(run);
+            awaitSignals(run, rc, signals);
         } catch (InterruptedException x) {
             p.destroy();
             if (report != null) report.delete();

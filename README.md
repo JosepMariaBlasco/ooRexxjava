@@ -37,8 +37,12 @@ next clause, however the command ends, as natively (Linux, with or without a war
 16/12/2026; before, most of the times, the program ran some clauses more, or the HALT came inside
 one of them and was not trapped). The JVM gives a signal later than the system does, so after each
 command the launcher sends itself a SIGURG, which goes through the same queue, and waits for it
-(`Host.awaitSignals()`: some 0.35 ms per command; `tests/server/command-ctrl-c.py`). Not on
-Windows, where it has not been measured. When no more threads can be created (a process limit, memory),
+(`Host.awaitSignals()`: some 0.35 ms per command; `tests/server/command-ctrl-c.py`). On
+Windows a command that Ctrl+C ended says so (0xC000013A), and the launcher then waits for its own
+Ctrl+C, since 17/12/2026 (before, 1 of 300 ran a clause more; a command that traps Ctrl+C and ends
+at once is not covered, and was not seen failing: `tests/windows/getkey/ctrlc.py`). Native r14118 on
+Windows gives no HALT there: Ctrl+C while a command runs ends `rexx.exe` itself with 0xC000013A
+(200 of 200). When no more threads can be created (a process limit, memory),
 `START` and the like fail with Rexx's Error 48.1, as natively; an
 `OutOfMemoryError` or another `VirtualMachineError` that kills any thread ends
 the process at once with 70, instead of leaving the other threads waiting for it. A Java program can host the interpreter (see *Rexx from Java* below, and JSR-223), and Rexx can use Java through BSF4ooRexx, unchanged. ooRexx's official test suite (test/trunk
