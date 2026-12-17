@@ -717,6 +717,24 @@ static int relay(void) {
             InterlockedExchange(&there_want, 1);
             SetEvent(want_event);
             break;
+        case 'P': {                     /* our input, a file: move it, say where it is */
+            unsigned char m[17] = { 'P' };
+            if (read_full(m + 1, 8) < 0) goto gone;
+            LARGE_INTEGER to = { .QuadPart = 0 }, at, size;
+            for (int i = 1; i <= 8; i++) to.QuadPart = (LONGLONG)((ULONGLONG)to.QuadPart << 8 | m[i]);
+            int only = to.QuadPart < 0;
+            if (only) to.QuadPart = 0;
+            if (!SetFilePointerEx(hin, to, &at, only ? FILE_CURRENT : FILE_BEGIN) || !GetFileSizeEx(hin, &size)) at.QuadPart = size.QuadPart = -1;
+            for (int i = 0; i < 8; i++) {
+                m[1 + i] = (unsigned char)((ULONGLONG)at.QuadPart >> (56 - 8 * i));
+                m[9 + i] = (unsigned char)((ULONGLONG)size.QuadPart >> (56 - 8 * i));
+            }
+            EnterCriticalSection(&wlock);
+            int sent = send_all(m, sizeof m);
+            LeaveCriticalSection(&wlock);
+            if (sent < 0) goto gone;
+            break;
+        }
         case 'C':
             if (start_command() < 0) goto gone;
             break;

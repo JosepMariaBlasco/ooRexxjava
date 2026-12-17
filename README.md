@@ -982,7 +982,15 @@ the same as native's line for line). Not a read of `/dev/tty` opened by its name
 `CHARS()` of the standard input say whether there is something to read now, as natively, in a warm
 JVM too since 16/12/2026 (they were always 0 there for a pipe, and for a file where the streams are
 relayed, so that `do while lines()` read nothing): `tests/server/lines.py`, `tests/windows/lines.rex`.
-Natively `CHARS()` of a regular file is what is left of it, here 1. On Windows Ctrl-C while it waits is a HALT
+With a regular file as the
+standard input (`rexxj prog.rex < file`) the interpreter knows its size and its position since
+17/12/2026, as natively: `CHARS()` is what is left, `LINES(,"C")` counts, SEEK and QUERY work, and
+a command that reads goes on where natively it would (before: a transient stream, `CHARS()` 1).
+`StdinFile.java` answers WASI's questions about descriptor 0. `tests/server/stdin-file.py` gives
+the same as native on Linux (r14061) and Windows (r14118), with or without a warm JVM, but for one
+case, decided by the user: when somebody has read from the file before, as in
+`(read x; rexx prog.rex) < file`, the program begins where the file is; native goes back to its
+beginning. Not in the embedded mode (a Java host's standard input is the host's). On Windows Ctrl-C while it waits is a HALT
 only when a key comes. On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,

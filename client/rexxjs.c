@@ -567,6 +567,21 @@ static int relay_run(int s) {
             if (write_all(s, m, sizeof m) < 0) goto gone;
             break;
         }
+        case 'P': {                     /* our input, a file: move it, say where it is */
+            unsigned char m[17] = { 'P' };
+            if (read_full(s, m + 1, 8) < 0) goto gone;
+            int64_t to = 0;
+            for (int i = 1; i <= 8; i++) to = (int64_t)((uint64_t)to << 8 | m[i]);
+            struct stat st;
+            int64_t at = lseek(0, to < 0 ? 0 : to, to < 0 ? SEEK_CUR : SEEK_SET);
+            int64_t size = at < 0 || fstat(0, &st) < 0 ? -1 : (int64_t)st.st_size;
+            for (int i = 0; i < 8; i++) {
+                m[1 + i] = (unsigned char)((uint64_t)at >> (56 - 8 * i));
+                m[9 + i] = (unsigned char)((uint64_t)size >> (56 - 8 * i));
+            }
+            if (write_all(s, m, sizeof m) < 0) goto gone;
+            break;
+        }
         case 'C':
             if (start_command(s) < 0) goto gone;
             break;

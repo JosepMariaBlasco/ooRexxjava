@@ -357,8 +357,18 @@ final class Run {
         // the process's own too, where a signal can end its reads (SignalInput)
         InputStream stdin = in != null ? in
             : process && !embedded ? SignalInput.of(Path.of("/proc/self/fd/0"), System.in) : System.in;
+        // a regular file: the interpreter asks for its size and its position (StdinFile)
+        StdinFile file = null;
+        try {
+            file = relay != null ? relay.file() : inFile != null ? StdinFile.of(inFile)
+                : in == null && process && !embedded ? StdinFile.ofProcess() : null;
+        } catch (IOException x) {
+            // as any other input, then
+        }
+        if (in == null && file != null) stdin = ((StdinFile.OfChannel) file).stream();
         signalInput = stdin instanceof SignalInput ? (SignalInput) stdin : null;
         if (in != null) ob.withStdin(new KeepOpenIn(in), o.inTty);
+        else if (file != null) ob.withStdin(new KeepOpenIn(stdin), false);
         else if (signalInput != null) ob.withStdin(new KeepOpenIn(stdin), Terminal.terminal(0) == 1);
         if (out != null) ob.withStdout(new KeepOpenOut(out), o.outTty);
         if (err != null) ob.withStderr(new KeepOpenOut(err), o.errTty);
@@ -406,7 +416,7 @@ final class Run {
             List.of(ValType.I32), List.of(ValType.I32), (inst, a) -> new long[] { spawn((int) a[0]) });
         MemoryImport mi = module.memoryImport;
         imports = ImportValues.builder()
-            .addFunction(wasi.toHostFunctions())
+            .addFunction(file != null ? file.over(wasi.toHostFunctions()) : wasi.toHostFunctions())
             .addFunction(spawn)
             .addFunction(Host.functions().toArray(new HostFunction[0]))
             .addFunction(RxApi.functions().toArray(new HostFunction[0]))
