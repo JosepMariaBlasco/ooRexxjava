@@ -23,6 +23,8 @@ call write "np-waited.rex", 'parse arg p; s = .stream~new(p); say "open" s~open(
 call write "np-size.rex", 'parse arg p; s = .stream~new(p); say "open" s~open("READ") "size ["s~query("SIZE")"] datetime ["s~query("DATETIME")"]" s~state "handle" (s~query("HANDLE") \== ""); say "close" s~close'
 call write "np-fail.rex", 'parse arg p; s = .stream~new(p); say "exists ["s~query("EXISTS")"]" SysFileExists(p); do m over "READ", "WRITE", "BOTH"; say m s~open(m) s~state; s~close; end;',
   'say "linein ["linein(p)"]" stream(p); say "lineout" lineout(p, "x") stream(p); say "lines" lines(p) "chars" chars(p)'
+call write "np-slashes.rex", 'parse arg p; q = translate(p, "/", "\"); x = substr(p, 10); say "qualify" changestr(x, qualify(q), "NAME") "exists ["changestr(x, stream(q, "C", "QUERY EXISTS"), "NAME")"]" .File~new(q)~exists;',
+  's = .stream~new(q); say "open" s~open("READ") "type" s~query("STREAMTYPE") "["s~linein"]" s~state; say "close" s~close'
 parse source . . me
 address system 'node "'filespec("location", me)'named-pipes.js" "'.RexxInfo~executable'"'
 exit 0

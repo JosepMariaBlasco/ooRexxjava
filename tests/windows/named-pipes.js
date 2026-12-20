@@ -37,7 +37,7 @@ function run(command, args) {
   let n = 0;
   const cases = [['open', 'src'], ['open', 'late'], ['bifs', 'src'], ['bifs', 'late'], ['linein', 'src'], ['charin', 'src'],
     ['loop', 'src'], ['loop', 'late'], ['lineout', 'sink'], ['writeonly', 'sink'], ['both', 'duplex'],
-    ['exists', 'sink'], ['waited', 'src'], ['waited', 'duplex'], ['size', 'src']];
+    ['exists', 'sink'], ['waited', 'src'], ['waited', 'duplex'], ['size', 'src'], ['slashes', 'src']];
   for (const [program, kind] of cases) {
     const name = dir + `orx-np-${process.pid}-${++n}`;
     const server = await serve(kind, name);
