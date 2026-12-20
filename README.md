@@ -1008,9 +1008,12 @@ ooSockets' 22nd), Linux: warm JVM **440 of 463** (`suite-jvm-r14196-server.csv`)
 And r14201, that day too: #2265 (named pipes on Windows, below) and #2264 (`RAISE` in deep internal
 calls; `RAISE` passes, 41 tests). The whole suite, test/trunk r14202, Linux: warm JVM **439 of 463**
 (`suite-jvm-r14201-server.csv`; besides the usual `SysQueryProcess`, `RexxContext`, whose
-`test_interpreter_thread_invocation` reads what other threads write: it then passed six times of six),
+`test_interpreter_thread_invocation` gives other threads 1 ms to write what it reads, and failed so on
+r13346 too: in all, 2 runs of 16),
 relayed **441 of 463** (`suite-jvm-r14201-relay.csv`); Windows, Java 25, warm JVM: **437 of 463** (run
 50645444046, `suite-jvm-r14201-windows-java25.csv`), the same four.
+The base is r14210 since (of `JAVA`'s sources only `wasm-windows-pipes` differs, the same file as
+built for those runs): on Windows `Stream`, `RAISE` and RexxUtil's groups pass, 40 of 40 (run 50648586397).
 
 ## RexxUtil and the host
 
