@@ -25,7 +25,7 @@ import run.endive.runtime.Memory;
  *
  * <p>{@code /dev/tty} is the terminal of the process that opens it. In a warm JVM that is
  * the client, not the server, which has none: the client opens it, reads it and writes it
- * ({@link Relay}, its {@code 'T'} frames), whether the standard streams are relayed or not.
+ * ({@link Relay}, its {@code 'T'} frames). A client that has a terminal is always relayed.
  *
  * <p>Not on Windows, where the devices (CON...) are FileSys's.
  */
@@ -131,8 +131,8 @@ final class Ttys {
         boolean reads = (a[5] & FD_READ) != 0, writes = (a[5] & FD_WRITE) != 0;
         boolean own = p.toString().equals("/dev/tty");
         Tty t = null;
-        if (run.ttyClient != null && (own || clients(p))) {
-            Relay client = run.ttyClient.get();
+        if (run.relay != null && (own || clients(p))) {
+            Relay client = run.relay;
             int rc = client.ttyOpen();
             if (rc == 0) t = new Tty(reads ? client.tty : null, null, client, writes);
             else if (own) return rc == 6 ? ENXIO : rc == 13 ? EACCES : rc == 2 ? ENOENT : EIO;    // its errno

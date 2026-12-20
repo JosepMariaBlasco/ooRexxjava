@@ -149,8 +149,6 @@ final class Run {
          * commands the program runs are started by the client (Host, Relay).
          */
         Relay relay;
-        /** A server's run: who opens /dev/tty, the client's terminal (Ttys); null: the process. */
-        java.util.function.Supplier<Relay> ttyClient;
     }
 
     // ---- the run ------------------------------------------------------------------------
@@ -211,8 +209,6 @@ final class Run {
     final java.nio.channels.FileChannel inFile;
     /** The relay of a server's client (Options.relay); null if none. */
     final Relay relay;
-    /** Who has the run's /dev/tty (Options.ttyClient); null: the process. */
-    final java.util.function.Supplier<Relay> ttyClient;
     /** The terminals that the program opens by name; null on Windows. */
     private final Ttys ttys;
     /** The standard input, if a signal ends its reads that way; else null. */
@@ -335,7 +331,6 @@ final class Run {
         loader = o.loader;
         inFile = o.inFile;
         relay = o.relay;
-        ttyClient = o.ttyClient;
         ttys = WinPath.WINDOWS ? null : new Ttys(this);
 
         // the module, and its argv: a .wasm file first, else the one translated at build time

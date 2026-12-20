@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * A server's run whose client's standard streams are relayed through the socket, where
  * the server cannot open them itself (no {@code /proc/PID/fd}: macOS, Windows; on Linux
- * when its standard input is a terminal, or {@code REXXJ_SERVER_RELAY} is set). After the request, the socket
+ * when it has a terminal, or {@code REXXJ_SERVER_RELAY} is set). After the request, the socket
  * carries frames, a type byte and its fields (big-endian; {@link Server} has the request).
  *
  * <p>From the server: {@code 'O'} and {@code 'E'} (int length, bytes): for the client's
@@ -37,8 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the end.
  *
  * <p>The client's terminal, {@code /dev/tty} opened by the program by its name ({@link Ttys}), is
- * the client's to open, read and write, in the other mode too, where these are the only
- * frames: {@code 'T'} (a byte, int n). {@code 'o'}: open it; {@code 'r'}: read it, as
+ * the client's to open, read and write: {@code 'T'} (a byte, int n). {@code 'o'}: open it; {@code 'r'}: read it, as
  * {@code 'R'}; {@code 'a'}: how much is there, as {@code 'A'}; {@code 'w'}: write the n bytes
  * that follow. The client answers {@code 't'} (the same byte, int): 0 or its errno; the
  * length, and the bytes, as {@code 'I'}; how much; 0 or its errno.
@@ -134,8 +133,8 @@ final class Relay {
     }
 
     /** The answer at the end, as in the other mode: 'X', the exit code, -1; once written. */
-    void exit(int rc, long inAt) throws IOException {
-        send(ByteBuffer.allocate(13).put((byte) 'X').putInt(rc).putLong(inAt).flip());
+    void exit(int rc) throws IOException {
+        send(ByteBuffer.allocate(13).put((byte) 'X').putInt(rc).putLong(-1).flip());
         send(END);
         try {
             written.await(5, java.util.concurrent.TimeUnit.SECONDS);

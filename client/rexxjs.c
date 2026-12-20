@@ -10,8 +10,8 @@
  * if there is none, it is started, detached. The client sends its arguments,
  * environment (with its directory first in PATH, as rexxj does), current directory,
  * pid and ppid, and what its standard streams are. On Linux the server opens them
- * itself as /proc/PID/fd/0, 1, 2 (the same user may); elsewhere, or on Linux when the
- * standard input is a terminal (which only we may read: main()) or
+ * itself as /proc/PID/fd/0, 1, 2 (the same user may); elsewhere, or on Linux when we
+ * have a terminal (/dev/tty, or the standard input: main()) or
  * REXXJ_SERVER_RELAY is set, they are relayed through the socket, and the client runs
  * the program's commands itself, with its own streams (relay(); Relay.java). SIGINT,
  * SIGTERM and SIGHUP are sent on to the program (a HALT, as natively); the client exits
@@ -464,7 +464,7 @@ static int32_t input_there(void) {
 }
 
 /*
- * The terminal that the program opens by its name, /dev/tty ('T', relayed or not): ours,
+ * The terminal that the program opens by its name, /dev/tty ('T'): ours,
  * since the server has none; opened once, and read only when asked, as our standard input.
  */
 static int tty_fd = -1;
@@ -825,10 +825,13 @@ int main(int argc, char **argv) {
     /* relayed: where there is no /proc to open our streams through, when asked, or when
        the standard input is a terminal: a server that reads it goes on reading while we
        are stopped (Ctrl-Z) or in the background, and takes what is typed in the shell;
-       and so do the commands it runs, which are in no job of the shell's */
+       and so do the commands it runs, which are in no job of the shell's. So too when we
+       have a terminal and the standard input is something else (echo x | rexxjs prog): the
+       commands the server runs have no /dev/tty, and no Ctrl-C nor Ctrl-Z of the terminal's */
 #ifdef __linux__
     const char *rv = getenv("REXXJ_SERVER_RELAY");
     int relayed = rv && *rv;
+    if (!relayed && !stop) relayed = (tty_fd = cloexec(open("/dev/tty", O_RDWR))) >= 0;
 #else
     int relayed = 1;
 #endif
@@ -924,13 +927,12 @@ int main(int argc, char **argv) {
     }
     if (relayed) return relay(s);
 
-    /* wait for the answer, sending signals on; and what the program does with /dev/tty */
+    /* wait for the answer, sending signals on */
     unsigned char ans[13];
-    relay_sock = s;
-    forward(SIGCONT);
+    size_t got = 0;
     for (;;) {
-        struct pollfd p[3] = { { s, POLLIN, 0 }, { sigpipe_fds[0], POLLIN, 0 }, { tty_fd, POLLIN, 0 } };
-        if (poll(p, tty_want > 0 ? 3 : 2, sb_at < sb_n ? 0 : -1) < 0) {
+        struct pollfd p[2] = { { s, POLLIN, 0 }, { sigpipe_fds[0], POLLIN, 0 } };
+        if (poll(p, 2, -1) < 0) {
             if (errno == EINTR) continue;
             perror("rexxjs: poll");
             return 70;
@@ -938,23 +940,19 @@ int main(int argc, char **argv) {
         if (p[1].revents & POLLIN) {
             unsigned char sig;
             if (read(sigpipe_fds[0], &sig, 1) == 1) {
-                if (sig == SIGCONT) {
-                    if (tty_want > 0) stop_in_background(tty_fd);     /* bg, not fg */
-                } else {
-                    unsigned char m[5] = { 'S', 0, 0, 0, sig };
-                    write_all(s, m, 5);
-                    if (tty_signalled(s) < 0) goto gone;
-                }
+                unsigned char m[5] = { 'S', 0, 0, 0, sig };
+                write_all(s, m, 5);
             }
         }
-        if (tty_want > 0 && p[2].revents && tty_read(s) < 0) goto gone;
-        if ((p[0].revents & (POLLIN | POLLHUP | POLLERR)) || sb_at < sb_n) {
-            if (read_full(s, ans, 1) < 0) goto gone;
-            if (ans[0] != 'T') {
-                if (read_full(s, ans + 1, sizeof ans - 1) < 0) goto gone;
-                break;
+        if (p[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+            ssize_t r = read(s, ans + got, sizeof ans - got);
+            if (r < 0 && errno == EINTR) continue;
+            if (r <= 0) {
+                fprintf(stderr, "rexxjs: the server went away\n");
+                return 70;
             }
-            if (tty_frame(s) < 0) goto gone;
+            got += (size_t)r;
+            if (got == sizeof ans) break;
         }
     }
     if (ans[0] == 'N') {
@@ -983,7 +981,4 @@ int main(int argc, char **argv) {
     if (kind[2] == 'F') lseek(2, 0, SEEK_END);
     if (kind[0] == 'F' && in_at >= 0) lseek(0, in_at, SEEK_SET);
     return rc & 0xff;
-gone:
-    fprintf(stderr, "rexxjs: the server went away\n");
-    return 70;
 }

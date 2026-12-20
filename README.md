@@ -384,14 +384,17 @@ on Windows `rexxjs.exe`, below).
 run of its own (above); the server opens the client's standard streams itself
 (`/proc/PID/fd/0`, `1`, `2`), the client sends its signals on (a HALT, as
 natively) and exits with the program's exit code. Where there is no `/proc`
-(macOS, Windows), or on Linux when the standard input is a terminal or
+(macOS, Windows), or on Linux when the client has a terminal (`/dev/tty`) or
 `REXXJ_SERVER_RELAY` is set, the streams are
 relayed through the socket instead, and the client itself runs the commands
 the program issues, with its own standard streams, so they get its terminal,
 pipes and files as natively (`host/.../Relay.java`). A terminal is read by the client
 alone since 16/12/2026: a server that read it went on reading while the client was stopped
 (Ctrl-Z) or in the background, and took about half of what was typed in the shell; its
-commands could not open `/dev/tty` either (`tests/server/terminal.py`). The first `rexxjs` starts the
+commands could not open `/dev/tty` either (`tests/server/terminal.py`). Since 20/12/2026 so it is
+when the client has a terminal and its standard input is a pipe or a file: the commands could not open
+`/dev/tty` there, nor did Ctrl-C or Ctrl-Z reach them. It costs nothing but in a long output to a file
+(300,000 lines, 1.6 s for 1.1); 200 commands take 0.28 s for 0.49. The first `rexxjs` starts the
 server, detached (`$TMPDIR/.ooRexx-jvm-USER-server-KEY`, one per user and
 build, its output in `….log`); it ends after 15 minutes with nothing running
 (`-Drexxjvm.server.idle`, seconds, in `REXXJ_JAVA_OPTIONS`). When it cannot do
@@ -1004,9 +1007,7 @@ Ctrl-C ends its reads, `LINES()` and `CHARS()` do not wait, and what is written 
 (`Ttys.java` answers WASI's calls for it). In a warm JVM `/dev/tty` is the client's, which opens,
 reads and writes it, also with the standard input a pipe or a file (`Relay.java`, frame `T`); before,
 nothing could be read or written there. `tests/rexxutil/dev-tty.py`, 21 cases, gives the same as native
-r14134 line for line, with or without a warm JVM, relayed or not. What is left: in a warm JVM whose
-client's standard input is not a terminal, a command that the program runs has no `/dev/tty` (the
-server runs it). `LINES()` and
+r14134 line for line, with or without a warm JVM, relayed or not. `LINES()` and
 `CHARS()` of the standard input say whether there is something to read now, as natively, in a warm
 JVM too since 16/12/2026 (they were always 0 there for a pipe, and for a file where the streams are
 relayed, so that `do while lines()` read nothing): `tests/server/lines.py`, `tests/windows/lines.rex`.

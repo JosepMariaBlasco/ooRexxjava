@@ -48,6 +48,11 @@ for how, before in ("", ""), (", the standard input a pipe", "echo x | "):
          [(b"go\r", b"\x1a"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", before=before)
     case("/dev/tty: bg while it reads, then fg" + how, 'say "go"; l = linein("/dev/tty"); say "got="l\n',
          [(b"go\r", b"\x1a"), (b"Stopped", b"bg\n"), (b"&", b"\n"), (b"Stopped", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", before=before)
+for how, before, after in (", the standard input a pipe", "echo x | ", ""), (", the standard input a file", "", " < /dev/null"):
+    case("a command opens /dev/tty" + how, 'say "go"; "read x < /dev/tty; echo got=$x"\n', [(b"go\r", b"abc\n")], b"got=abc\r", before=before, after=after)
+    case("Ctrl-C in a command: HALT" + how, 'signal on halt; say "go"; "sleep 20"; say "no"; exit\nhalt: say "HA"||"LT"\n', [(b"go\r", b"\x03")], b"HALT\r", before=before, after=after)
+    case("Ctrl-Z in a command, the shell, fg" + how, 'say "go"; "read x < /dev/tty; echo got=$x"\n',
+         [(b"go\r", b"\x1a"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex", b"abc\n")], b"got=abc\r", before=before, after=after)
 case("type-ahead left for the shell", 'say "go"; "sleep 2"\n', [(b"go\r", b"echo she''ll\n")], b"\rshell\r")
 case("a pipe after it", 'do i = 1 to 5; say "n"i; end; parse pull l; say "l="l\n', [(b"", b"abc\n")], b"N5\r", b"L=ABC\r", after=" | tr a-z A-Z")
 case("the exit code", 'exit 7\n', [], b"rc=7\r", after='; echo r""c=$?')
