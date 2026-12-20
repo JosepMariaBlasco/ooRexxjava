@@ -20,9 +20,10 @@ function serve(kind, name) {
     server.listen(name, () => done(server));
   });
 }
+// the arguments go without quotes: native rexx.exe gives them to the program as they are written
 function run(command, args) {
   return new Promise((done) => {
-    const c = spawn(`"${command}" ${args.map((a) => `"${a}"`).join(' ')}`, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(`"${command}" ${args.join(' ')}`, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '', late = '';
     c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; });
     const t = setTimeout(() => {
