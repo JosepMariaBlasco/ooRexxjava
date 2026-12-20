@@ -980,6 +980,16 @@ counts on (before, `SysFileDelete` did not delete a file that the user may not w
 `canWrite` of some directories was 0). Two lines differ: `COM1` without such a port, `canRead` 1
 for 0, and a directory of a UNC path, `canRead` 0 for 1 (Endive #357).
 
+The base is r14183 since 20/12/2026. Of the five commits since r14171, `JAVA` compiles r14181
+(#2261, the parser and the garbage collector) and carries r14179 (the Rexx Parser's block ids); the
+others are ooSockets' and Node's. Node's, r14177 (`LINES()` of a pipe on Windows, 0 until something
+had been read), was never ours: its test, `test_lines_stdin_pipe`, passes with `rexxj` on Windows,
+with a warm JVM and without (run 50624655864). The whole suite, test/trunk r14184, Linux: warm JVM
+**440 of 462** (`suite-jvm-r14183-server.csv`), relayed **441 of 462**
+(`suite-jvm-r14183-relay.csv`), as on r14171. Windows, Java 25, warm JVM: **438 of 462** (run
+50623666626, `suite-jvm-r14183-windows-java25.csv`); one more than on r14171 because `SysSleep`,
+which is flaky, passed.
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
