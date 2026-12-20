@@ -1,0 +1,47 @@
+open src: rc 0 | open READY: type TRANSIENT | lines 0 chars 0 | [one] [two] | lines 0 chars 0 [] NOTREADY | close READY:
+  connections 1
+open late: rc 0 | open READY: type TRANSIENT | lines 0 chars 0 | [one] [two] | lines 0 chars 0 [] NOTREADY | close READY:
+  connections 1
+bifs src: rc 0 | chars 0 lines 0 [one] [two] lines 0 chars 0
+  connections 1
+bifs late: rc 0 | chars 0 lines 0 [one] [two] lines 0 chars 0
+  connections 1
+linein src: rc 0 | [one] [two] [] NOTREADY
+  connections 1
+charin src: rc 0 | 6F6E65 0D0A7477 6F0D0A NOTREADY
+  connections 1
+loop src: rc 0 | 0 lines
+  connections 1
+loop late: rc 0 | 0 lines
+  connections 1
+lineout sink: rc 0 | 0 0 0 READY TRANSIENT | READY:
+  the server got "hello\r\nthere\r\nabc"
+  connections 1
+writeonly sink: rc 0 | open READY: type TRANSIENT | 0 0 0 READY | close READY:
+  the server got "hello\r\nthere\r\nabc"
+  connections 1
+both duplex: rc 0 | open READY: type TRANSIENT | 0 [one] [two] 0 READY | close READY:
+  the server got "hello\r\nagain\r\n"
+  connections 1
+exists sink: rc 0 | exists 1 File 1 1 0 SysFileExists 1 qualify 1 | BIF 1 slashes 0 case 1
+  the server got nothing
+  connections 0
+waited src: rc 0 | open READY: | lines 0 chars 0 [one] lines 0 chars 0 [two] lines 0 chars 0 [] NOTREADY lines 0 | close READY:
+  connections 1
+waited duplex: rc 1 TIMEOUT | open READY:
+  the server got ""
+  connections 1
+size src: rc 0 | open READY: size [0] datetime [] READY handle 1 | close READY:
+  connections 1
+fail missing: rc 0 | exists [] 0 | READ ERROR:2 ERROR | WRITE ERROR:2 ERROR | BOTH ERROR:2 ERROR | linein [] ERROR | lineout 1 ERROR | lines 0 chars 0
+fail busy: rc 0 | exists [PIPE] 1 | READ ERROR:22 ERROR | WRITE ERROR:22 ERROR | BOTH ERROR:22 ERROR | linein [] ERROR | lineout 1 ERROR | lines 0 chars 0
+linein, a server Out: rc 0 | [one] [two] [] NOTREADY
+  the server: 
+both, a server Out: rc 0 | open ERROR:13 type UNKNOWN | 1 [one] [two] 1 ERROR | close READY:
+  the server: 
+lineout, a server In: rc 0 | 0 0 0 READY TRANSIENT | READY:
+  the server: got hello/there/abc
+writeonly, a server In: rc 0 | open READY: type TRANSIENT | 0 0 0 READY | close READY:
+  the server: got hello/there/abc
+node, position null: rc 0 | v22.24.0 mode 10000 isFIFO false size 0 read "one\r" then "\ntwo\r\n" write 4
+node, position 0: rc 0 | v22.24.0 mode 10000 isFIFO false size 0 read "one\r" then "\ntwo\r\n" write 4
