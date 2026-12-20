@@ -21,8 +21,8 @@ native, about 3.4 times slower. External commands (`ADDRESS SYSTEM`,
 host through Java's `ProcessBuilder`. The Rexx API server (external
 data queues, registrations, the macrospace) is shared between processes,
 as natively, through a daemon that is the launcher itself (see *The shared
-API server* below). rxunixsys (`SysStat`, `SysSymlink`...) is embedded; what WASI has no notion of
-(users, sessions, signals, owners) fails as unsupported. rxsock's IPv4 sockets (TCP and UDP) work through the launcher's java.nio.
+API server* below). rxunixsys (`SysStat`, `SysSymlink`...) is not there since r14188 (20/12/2026): a
+package loads only if all of it works. rxsock's IPv4 sockets (TCP and UDP) work through the launcher's java.nio.
 Local time (`TIME()`, `DATE()`, the streams' and RexxUtil's file times) is the
 host's: wasi-libc has no time zones, so the launcher gives the zone, read from
 `TZ` as glibc reads it (a tz database name, or a POSIX zone without rules; of one
@@ -988,8 +988,15 @@ with a warm JVM and without (run 50624655864). The whole suite, test/trunk r1418
 **440 of 462** (`suite-jvm-r14183-server.csv`), relayed **441 of 462**
 (`suite-jvm-r14183-relay.csv`), as on r14171. Windows, Java 25, warm JVM: **438 of 462** (run
 50623666626, `suite-jvm-r14183-windows-java25.csv`); one more than on r14171 because `SysSleep`,
-which is flaky, passed. The same day, with `patches/0001-wasm-windows-keys`: Linux, warm JVM, 440 again;
+which is flaky, passed. The same day, with `wasm-windows-keys` (below), then a patch: Linux, warm JVM, 440 again;
 Windows 437 (run 50627582547, `suite-jvm-r14183-windows-java25-keys.csv`), `SysSleep` failing again.
+
+The base is r14189 since the same day: our `wasm-windows-keys` (r14189, checked byte for byte), and
+rxunixsys out of the WebAssembly builds (r14188). The whole suite, test/trunk r14187, Linux: warm JVM
+**439 of 462** (`suite-jvm-r14189-server.csv`; besides the usual `SysQueryProcess`, `BEEP`, whose
+test wants less than 2 ms: it failed again by itself, 2.8 ms, and then passed nine times of nine), relayed
+**441 of 462** (`suite-jvm-r14189-relay.csv`); Windows, Java 25, warm JVM: **437 of 462** (run
+50631533377, `suite-jvm-r14189-windows-java25.csv`).
 
 ## RexxUtil and the host
 
@@ -1057,7 +1064,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Waiting since 20/12/2026:** `0001-wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`). In trunk already: `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 20/12/2026:** `wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`) is trunk's r14189, `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |

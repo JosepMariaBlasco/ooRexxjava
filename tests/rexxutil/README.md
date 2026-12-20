@@ -10,7 +10,7 @@ Run each with native ooRexx and with `dist/rexxj` (also with `REXXJ_SERVER=1`) a
   output (r14061) is `halt-read.out`.
 - `getkey-two.py REXX`: two terminals at once in one warm JVM (also with `REXXJ_SERVER_RELAY=1`,
   as the others).
-- `process.rex`: `SysQueryProcess`, `SysSetPriority`, the umask, the functions that are not there.
+- `process.rex`: `SysQueryProcess`, `SysSetPriority`, the modes of new files (the umask), the functions that are not there.
   As an ordinary user, with standard input from `/dev/null`.
 - `catalog.rex`: `SysGetMessage(X)`; first `gencat m.cat m.msg`.
 - On Windows: `../windows/rexxutil.rex` and `../windows/getkey/getkey.rex` (oorexxwasm's); in a warm JVM,
