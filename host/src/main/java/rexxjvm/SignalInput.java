@@ -120,8 +120,10 @@ final class SignalInput extends InputStream {
                 Thread.currentThread().interrupt();
                 return n;
             }
-            if (run.signalCount == before) return n;
-            throw new Ended();
+            // the HALT comes before the next clause. Not Ended, an error, which the stream would
+            // keep: natively the next read there is as good as any
+            run.awaitHalts();
+            return n;
         }
     }
 
