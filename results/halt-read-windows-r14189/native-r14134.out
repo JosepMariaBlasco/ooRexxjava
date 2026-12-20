@@ -1,0 +1,50 @@
+Open Object Rexx Version 5.3.0 r14134
+linein, trapped              2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+linein, trapped              1  'no|EXIT 0'
+linein, not trapped          2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no"|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+linein, not trapped          1  'no|EXIT 0'
+pull                         2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pull                         1  'no|EXIT 0'
+parse linein                 2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+parse linein                 1  'no|EXIT 0'
+charin                       2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+charin                       1  'no|EXIT 0'
+.stdin~linein                3  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+half a line, then a new one  3  'abHALT|state ERROR|new|m=<new>|EXIT 3'
+Traceback (most recent call last):
+  File "D:\a\ooRexxjava\ooRexxjava\tests\windows\getkey\halt-read.py", line 49, in <module>
+    for k in keys: p.write(k); upto("EXIT", 1.0)
+                   ^^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\winpty\ptyprocess.py", line 232, in write
+    raise EOFError('Pty is closed')
+EOFError: Pty is closed
+(exit 0)
+Open Object Rexx Version 5.3.0 r14134
+linein, trapped              2  'no|HALT|rc=<ERROR> VAR|EXIT 3'
+linein, trapped              1  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+linein, not trapped          2  'no|EXIT 0'
+linein, not trapped          1  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no"|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pull                         2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pull                         1  'no|EXIT 0'
+parse linein                 3  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+charin                       2  'no|EXIT 0'
+charin                       1  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+.stdin~linein                2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+.stdin~linein                1  'no|EXIT 0'
+half a line, then a new one  2  'abno|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+half a line, then a new one  1  'abHALT|state ERROR|new|m=<new>|EXIT 3'
+then a command reads         2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+then a command reads         1  'no|EXIT 0'
+then SysGetKey               2  'no|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "no";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+then SysGetKey               1  'no|EXIT 0'
+call on halt                 3  'l=<> ERROR|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say "l=<"l">" stream("stdin");|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+notready trapped             1  'NOTREADY|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|2 *-* say "NOT"||"READY";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+notready trapped             1  'NOTREADY|HALT|EXIT 3'
+notready trapped             1  'NOTREADY|EXIT 4'
+state                        3  'ERROR|ERROR:0||365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* say stream("stdin")"|"stream("stdin","d")"|";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+twice                        2  'HALT|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|2 *-*   say "HA"||"LT";|1 *-* l = linein();|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+twice                        1  'HALT|uno|HALT|l=<uno> READY:|EXIT 3'
+pulls                        2  'l=<>|365 *-* Method SAY with scope "Stream" in package "REXX" (no source available).|1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-*   say "l=<"l">";|Error 4 running REXX line 365:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pulls                        1  'l=<>|uno|l=<UNO>|HALT|dos|l=<DOS>|EXIT 3'
+Ctrl+Z                       3  '^Z|l=<> ERROR:0|uno|m=<uno> READY|EXIT 3'
+(exit 0)

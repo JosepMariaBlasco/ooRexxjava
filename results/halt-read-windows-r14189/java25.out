@@ -1,0 +1,39 @@
+shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+env:
+  JAVA_HOME: C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\25.0.5-100000002.0\x64
+  JAVA_HOME_25_X64: C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\25.0.5-100000002.0\x64
+##[endgroup]
+== a JVM of its own
+linein, trapped              3  'HALT|rc=<NOTREADY> LIT|EXIT 3'
+linein, not trapped          3  '1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* l = linein();|Error 4 running REXX line 1459:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pull                         3  'HALT|EXIT 3'
+parse linein                 3  'HALT|EXIT 3'
+charin                       3  'HALT|EXIT 3'
+.stdin~linein                3  'HALT|EXIT 3'
+half a line, then a new one  3  'abHALT|state NOTREADY|new|m=<new>|EXIT 3'
+then a command reads         3  'HALT|uno|x=%uno%|dos|m=<dos>|EXIT 3'
+then SysGetKey               3  'HALT|key 6B|uno|m=<uno>|EXIT 3'
+call on halt                 3  'HALT|l=<> NOTREADY|uno|m=<uno>|EXIT 3'
+notready trapped             3  'HALT|EXIT 3'
+state                        3  'NOTREADY|NOTREADY:EOF||uno|m=<u> READY:|EXIT 3'
+twice                        3  'HALT|HALT|uno|l=<uno> READY:|EXIT 3'
+pulls                        3  'HALT|l=<>|uno|l=<UNO>|dos|l=<DOS>|EXIT 3'
+Ctrl+Z                       3  '^Z|l=<> NOTREADY:EOF|uno|m=<uno> READY|EXIT 3'
+== warm
+linein, trapped              3  'HALT|rc=<NOTREADY> LIT|EXIT 3'
+linein, not trapped          3  '1459 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).|1 *-* l = linein();|Error 4 running REXX line 1459:  Program interrupted.|Error 4.1:  Program interrupted with HALT condition.|EXIT 4294967292'
+pull                         3  'HALT|EXIT 3'
+parse linein                 3  'HALT|EXIT 3'
+charin                       3  'HALT|EXIT 3'
+.stdin~linein                3  'HALT|EXIT 3'
+half a line, then a new one  3  'abHALT|state NOTREADY|new|m=<new>|EXIT 3'
+then a command reads         3  'HALT|uno|x=%uno%|dos|m=<dos>|EXIT 3'
+then SysGetKey               3  'HALT|key 6B|uno|m=<uno>|EXIT 3'
+call on halt                 3  'HALT|l=<> NOTREADY|uno|m=<uno>|EXIT 3'
+notready trapped             3  'HALT|EXIT 3'
+state                        3  'NOTREADY|NOTREADY:EOF||uno|m=<u> READY:|EXIT 3'
+twice                        3  'HALT|HALT|uno|l=<uno> READY:|EXIT 3'
+pulls                        3  'HALT|l=<>|uno|l=<UNO>|dos|l=<DOS>|EXIT 3'
+Ctrl+Z                       3  '^Z|l=<> NOTREADY:EOF|uno|m=<uno> READY|EXIT 3'
+rexxjs: server stopped
+(exit 0)

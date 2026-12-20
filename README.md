@@ -1019,7 +1019,11 @@ the client reads the key (`Relay.java`, frame `G`); on Linux too. A signal that 
 the main thread waits for a line of the terminal or of a pipe (`LINEIN`, `PULL`, `CHARIN`) ends
 the read, as natively: NOTREADY, and the HALT at once (Linux, with or without a warm JVM:
 `SignalInput.java`; in the warm JVM with a terminal, the client's answer; `tests/rexxutil/halt-read.py`,
-the same as native's line for line). A terminal
+the same as native's line for line). On Windows too since 20/12/2026, with or without a warm JVM
+(`SignalInput.Console`; `tests/windows/getkey/halt-read.py`, `results/halt-read-windows-r14189/`, Java 25):
+there the console's read ends before the signal is told, and a program with a JVM of its own could end
+without its HALT. Native r14134 has that race: the HALT comes some clauses late, or never. The
+stream's state is NOTREADY, native's ERROR. A terminal
 that the program opens by its name, `/dev/tty` or `/dev/pts/0`, is one for it since 20/12/2026:
 Ctrl-C ends its reads, `LINES()` and `CHARS()` do not wait, and what is written comes out at once
 (`Ttys.java` answers WASI's calls for it). In a warm JVM `/dev/tty` is the client's, which opens,
