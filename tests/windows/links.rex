@@ -2,7 +2,7 @@
 /* Run it with native ooRexx (windows-native.yml, "program") and with rexxj    */
 /* (windows-probe.yml, "script"), and compare.                                 */
 call RxFuncAdd "SysLoadFuncs", "RexxUtil", "SysLoadFuncs"; call SysLoadFuncs
-d = "links-scratch"                    -- a new directory, left behind at the end
+d = "links-scratch" || .RexxInfo~platform~word(1)                    -- a new directory, left behind at the end
 if SysFileExists(d) then do; say d "exists: remove it first"; exit 1; end
 call SysMkDir d; home = directory(); call directory d
 
