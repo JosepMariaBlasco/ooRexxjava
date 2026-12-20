@@ -367,9 +367,28 @@ final class FileSys {
                 if (rc == 0) f[F_TYPE] = T_DIR;
                 return rc;
             }
-            return error(x);
+            int e = error(x);
+            return follow && e == ENOENT && WinPath.WINDOWS && linkToNoDirectory(p) ? ENOTDIR : e;
         }
         return 0;
+    }
+
+    /**
+     * Whether a broken link names a file in a directory that does not exist: Windows' error
+     * is then ERROR_PATH_NOT_FOUND (3), which trunk's SysFileSystemWindowsHost.cpp gives for
+     * ENOTDIR, and not ERROR_FILE_NOT_FOUND (2). java.nio throws the same for both.
+     */
+    private static boolean linkToNoDirectory(Path p) {
+        try {
+            int links = 0;
+            for (; Files.isSymbolicLink(p); links++) {
+                if (links == 63) return false;                    // Windows' limit
+                p = p.toAbsolutePath().resolveSibling(Files.readSymbolicLink(p));
+            }
+            return links > 0 && p.getParent() != null && !Files.isDirectory(p.getParent());
+        } catch (IOException | RuntimeException x) {
+            return false;
+        }
     }
 
     // Win32's FILE_ATTRIBUTE_*

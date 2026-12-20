@@ -369,35 +369,40 @@ static volatile LONG want;
 static char inbuf[64 << 10];
 
 /*
- * SysGetKey ('G'): a key from the console, without waiting for Enter, as Win32.readKey()
- * does it in a JVM of its own: the console's lines and echo are off meanwhile, and the
- * echo is made here. Ctrl+C is still a signal, which comes when the wait ends.
+ * SysGetKey ('G'): a key from the console as native ooRexx reads it, with the same function
+ * of the same C runtime (_getch(), ucrtbase; ours if it is missing), and as Win32.readKey()
+ * does it in a JVM of its own: Ctrl+C is the key '03'x, not a signal; an extended key (an
+ * arrow, F1) is '00'x or 'E0'x, and the next call gives the rest.
  */
-#define KEY_END -1                      /* Terminal.java */
-#define KEY_NO_WAY -2
 static volatile LONG key_want;          /* 1: without echo; 2: with it */
 static DWORD key_before;
-static volatile LONG key_mode_set;      /* the console is as a key wants it, not as it was */
+static volatile LONG key_mode_set;      /* _getch() waits, with a console mode of its own */
 
 static void key_mode_back(void) {
     if (InterlockedExchange(&key_mode_set, 0)) SetConsoleMode(hin, key_before);
 }
 
 static int read_key(int echo) {
-    if (!GetConsoleMode(hin, &key_before)) return KEY_END;
-    InterlockedExchange(&key_mode_set, 1);
-    if (!SetConsoleMode(hin, key_before & ~(DWORD)(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT))) {
-        InterlockedExchange(&key_mode_set, 0);
-        return KEY_NO_WAY;
+    static int (__cdecl *getch_)(void), (__cdecl *putch_)(int);
+    static int second = -1;
+    if (!getch_) {
+        HMODULE crt = LoadLibraryW(L"ucrtbase.dll");
+        if (crt) {
+            getch_ = (int (__cdecl *)(void))(void *)GetProcAddress(crt, "_getch");
+            putch_ = (int (__cdecl *)(int))(void *)GetProcAddress(crt, "_putch");
+        }
+        if (!getch_ || !putch_) { getch_ = _getch; putch_ = _putch; }
     }
-    unsigned char k;
-    DWORD n = 0;
-    SetLastError(0);
-    BOOL ok = ReadFile(hin, &k, 1, &n, NULL);
-    key_mode_back();
-    if (!ok || n == 0) return KEY_END;      /* Ctrl+C ended it, or the console went away */
-    if (echo && k >= ' ') WriteFile(hout, &k, 1, &n, NULL);
-    return k;
+    int k = second;
+    second = -1;
+    if (k == -1) {
+        if (GetConsoleMode(hin, &key_before)) InterlockedExchange(&key_mode_set, 1);
+        k = getch_();
+        if (k == 0 || k == 0xE0) second = getch_();
+        InterlockedExchange(&key_mode_set, 0);      /* _getch() has put it back */
+    }
+    if (echo) putch_(k);
+    return k & 0xFF;                    /* 255: no console */
 }
 
 static int answer(unsigned char type, int32_t key) {

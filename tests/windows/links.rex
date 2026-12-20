@@ -31,6 +31,10 @@ say "link" SysFileCopy("link", "c1") "broken" SysFileCopy("broken", "c2") "to br
 call SysFileDelete "none"
 address system "mklink farlink no\x >nul"
 say "broken, no directory" SysFileCopy("farlink", "c4") "directory link, broken" SysFileCopy("dirbroken", "c5") "over read-only" SysFileCopy("A", "ro") "via a link" SysFileCopy("A", "tofile") "farlink deleted" SysFileDelete("farlink")
+address system "mklink far1 no\x >nul"; address system "mklink far2 far1 >nul"; address system "mklink far3 A\x >nul"
+address system 'mklink far4 "'directory()'\no\x" >nul'; address system "mklink near1 broken >nul"; address system "mklink near2 dir\none >nul"
+say "to a link to no directory" SysFileCopy("far2", "c6") "a file as a directory" SysFileCopy("far3", "c6") "absolute" SysFileCopy("far4", "c6") "to a broken link" SysFileCopy("near1", "c6") "in a directory" SysFileCopy("near2", "c6") "onto them" SysFileCopy("A", "far1") SysFileCopy("A", "far2")
+do n over "far1", "far2", "far3", "far4", "near1", "near2"; call SysFileDelete n; end
 say "move" SysFileMove("dirbroken", "dirbroken2") SysFileMove("dirbroken2", "dirbroken") "chdir [" || directory("dirbroken") || "] [" || directory("deadj") || "]"
 call directory home"\"d
 

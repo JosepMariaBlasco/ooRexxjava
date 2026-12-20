@@ -1,7 +1,5 @@
 package rexxjvm;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -111,35 +109,54 @@ final class Win32 {
         }
     }
 
+    /** A function of the C runtime native ooRexx uses (ucrtbase). */
+    private static MethodHandle crt(String name, MemoryLayout... args) {
+        return Linker.nativeLinker().downcallHandle(
+            SymbolLookup.libraryLookup("ucrtbase", Arena.global()).find(name).orElseThrow(),
+            FunctionDescriptor.of(JAVA_INT, args));
+    }
+
+    /** The second part of an extended key (an arrow, F1), for the next call; -1: none. */
+    private static int second = -1;
+
     /**
-     * The next key of the console, read as the rest of the standard input (what it has
-     * already read comes first), with the console's lines and echo off meanwhile; the echo
-     * is made here. Ctrl-C is still a signal (ENABLE_PROCESSED_INPUT stays), which comes
-     * when a key ends the wait.
+     * The next key of the console, as native ooRexx's SysGetKey() has it, with the same
+     * function, _getch(): Ctrl+C is the key '03'x, not a signal; an extended key is '00'x or
+     * 'E0'x, and the next call gives the rest. It reads the console, whatever the standard
+     * input is, and not what is left of a line read before. 255 if there is no console.
+     * The caller holds Run.key.
      */
-    static int readKey(InputStream in, boolean echo) {
+    static int readKey(Run run, boolean echo) {
         if (!OsReservation.allowed()) return Terminal.NO_WAY;
-        final int LINE_INPUT = 2, ECHO_INPUT = 4;
         try {
             MemorySegment input = handle(0);
             int before = mode(input);
-            if (before == -1) return Terminal.END;
-            MethodHandle set = function("SetConsoleMode", JAVA_INT, ADDRESS, JAVA_INT);
-            int ok = (int) set.invokeExact(input, before & ~(LINE_INPUT | ECHO_INPUT));
-            if (ok == 0) return Terminal.NO_WAY;
+            // put back if the JVM ends while it waits; _getch() does it when it does not
+            if (before != -1) run.terminal = () -> {
+                try {
+                    int ok = (int) function("SetConsoleMode", JAVA_INT, ADDRESS, JAVA_INT).invokeExact(input, before);
+                } catch (Throwable x) {
+                    // as it is
+                }
+            };
             int key;
             try {
-                key = in.read();
-            } catch (IOException x) {
-                key = Terminal.END;
+                synchronized (Win32.class) {
+                    key = second;
+                    second = -1;
+                    if (key == -1) {
+                        MethodHandle getch = crt("_getch");
+                        key = (int) getch.invokeExact();
+                        if (key == 0 || key == 0xE0) second = (int) getch.invokeExact();
+                    }
+                }
             } finally {
-                int back = (int) set.invokeExact(input, before);
+                run.terminal = null;
             }
-            if (echo && key >= ' ') {
-                System.out.write(key);
-                System.out.flush();
+            if (echo) {
+                int c = (int) crt("_putch", JAVA_INT).invokeExact(key);
             }
-            return key;
+            return key & 0xFF;
         } catch (Throwable x) {
             return Terminal.NO_WAY;
         }

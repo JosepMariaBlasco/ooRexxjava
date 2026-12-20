@@ -262,6 +262,9 @@ final class Relay {
 
         /** Whether there is input read before, or asked for, which comes before any key. */
         synchronized boolean pending() { return left != null || asked > 0; }
+
+        /** Whether there is input asked for that has not come: the client is reading it. */
+        synchronized boolean waiting() { return asked > 0; }
     }
 
     // ---- the client's terminal, by its name (Ttys) --------------------------------------
@@ -390,7 +393,8 @@ final class Relay {
      */
     int readKey(boolean echo) {
         try {
-            if (in.pending()) return in.read();
+            // on Windows a key comes from the console, not from what is left of a line (_getch())
+            if (WinPath.WINDOWS ? in.waiting() : in.pending()) return in.read();
             // a wait interrupted before its answer came leaves it asked: wait for that one
             if (!keyAsked) {
                 send(ByteBuffer.allocate(5).put((byte) 'G').putInt(echo ? 1 : 0).flip());
