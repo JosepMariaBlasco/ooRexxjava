@@ -998,6 +998,13 @@ test wants less than 2 ms: it failed again by itself, 2.8 ms, and then passed ni
 **441 of 462** (`suite-jvm-r14189-relay.csv`); Windows, Java 25, warm JVM: **437 of 462** (run
 50631533377, `suite-jvm-r14189-windows-java25.csv`).
 
+And r14196, that day too: `JAVA` compiles r14190 (#2262, `open("READ")` of devices and FIFOs) and
+r14195 (#2263, `D2X` and `D2C`). `Stream` passes (130 tests, the six new `test_open_read_*` among
+them), on Linux in the three modes and on Windows. The whole suite, test/trunk r14197 (a group more,
+ooSockets' 22nd), Linux: warm JVM **440 of 463** (`suite-jvm-r14196-server.csv`), relayed **441 of
+463** (`suite-jvm-r14196-relay.csv`); Windows, Java 25, warm JVM: **437 of 463** (run 50641023737,
+`suite-jvm-r14196-windows-java25.csv`), the usual four besides ooSockets'.
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
