@@ -228,8 +228,8 @@ final class FileSys {
      * Windows' named pipes, \\.\pipe\name or \\server\pipe\name. To ask Windows for the
      * attributes or the real name of one is to open it: a connection, which uses up the instance
      * its server is waiting on, and the stream's own open may then find none. So a pipe is opened
-     * only when its stream is; whether it exists is looked up in the list of all pipes. As native
-     * ooRexx since r14198 (SysFileSystem::isNamedPipe(), platform/windows).
+     * only when its stream is; whether it exists is asked with WaitNamedPipe(), or looked up in the
+     * list of all pipes. As native ooRexx since r14198 (SysFileSystem::isNamedPipe(), platform/windows).
      */
     static boolean isPipe(Path p) {
         if (!WinPath.WINDOWS || p == null) return false;
@@ -245,9 +245,15 @@ final class FileSys {
 
     private static boolean pipeExists(Path p) {
         String s = p.toString();
-        int at = pipeName(s);
-        String[] all = new java.io.File(s.substring(0, at)).list();     // does not connect to any
-        if (all != null) for (String name : all) if (name.equalsIgnoreCase(s.substring(at))) return true;
+        int there = Win32.pipe(s);
+        if (there >= 0) return there == 1;
+        // before Java 22: this computer's pipes, listed (tests/probe/pipes), which does not
+        // connect to any; another computer's are not listed
+        try (java.nio.file.DirectoryStream<Path> all = Files.newDirectoryStream(Paths.get(s.substring(0, pipeName(s))))) {
+            for (Path one : all) if (one.toString().equalsIgnoreCase(s)) return true;
+        } catch (IOException | RuntimeException x) {
+            // DirectoryIteratorException too: not listed
+        }
         return false;
     }
 
