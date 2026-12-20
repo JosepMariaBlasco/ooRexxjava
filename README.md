@@ -967,6 +967,15 @@ much is waiting: a byte is read and kept, as natively (`SignalInput.Device`; rel
 462** (`suite-jvm-r14171-relay.csv`), all but ooSockets'. `BEEP` may fail on a busy machine (its
 test wants less than 2 ms).
 
+Windows, Java 25, warm JVM: **437 of 462** (run 50610566673, `suite-jvm-r14171-windows-java25.csv`),
+besides ooSockets' 21 the same four as on r14113. `tests/windows/access.rex` (oorexxwasm's, with a
+section of ours) compares JAVA with native r14134 in one run (50610565207): permissions, links,
+files in use, `SysFileDelete`, opening without permission, all as native since `access()` for
+writing is there the read-only attribute alone, of a link itself, which is what platform/hosted
+counts on (before, `SysFileDelete` did not delete a file that the user may not write, and
+`canWrite` of some directories was 0). Two lines differ: `COM1` without such a port, `canRead` 1
+for 0, and a directory of a UNC path, `canRead` 0 for 1 (Endive #357).
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its

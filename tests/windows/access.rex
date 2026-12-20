@@ -62,6 +62,11 @@ do n over "file", "l-file", "dir", "l-dir", "j-dir"
   say left(n, 8) "setReadOnly: canWrite" b "its target" t "setWritable: canWrite" f~canWrite
 end
 
+say "## opening without permission, and a read-only file (ours)"
+do n over "noread", "nowrite", "nothing", "ro", "dirnowrite\in", "dirnowrite\new", "dir", "none\x"
+  say left(n, 14) "READ" open(n, "READ") "WRITE" open(n, "WRITE APPEND") "BOTH SHARED" open(n, "BOTH SHARED")
+end
+
 say "## SysFileDelete"
 do n over "ro", "nowrite", "noread", "nothing", "hidden", "dirnowrite\in", "l-ro", "none"
   say left(n, 14) SysFileDelete(n) "exists" SysFileExists(n)
@@ -86,6 +91,9 @@ again: procedure
   call lineout ps
   address system "powershell -NoProfile -ExecutionPolicy Bypass -File" ps
   return rc
+open: procedure
+  s = .stream~new(arg(1)); r = s~open(arg(2)); s~close
+  return left(r, 12)
 show: procedure
   f = .File~new(arg(1))
   say left("["arg(1)"]", 36) "exists" f~exists "file" f~isFile "dir" f~isDirectory "canRead" f~canRead "canWrite" f~canWrite

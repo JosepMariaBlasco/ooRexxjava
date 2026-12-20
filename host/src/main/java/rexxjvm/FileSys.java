@@ -460,15 +460,17 @@ final class FileSys {
         if (p == null) return ENOENT;
         List<AccessMode> l = new ArrayList<>();
         if ((mode & 4) != 0) l.add(AccessMode.READ);
-        if ((mode & 2) != 0) l.add(AccessMode.WRITE);
+        if ((mode & 2) != 0 && !WinPath.WINDOWS) l.add(AccessMode.WRITE);
         if ((mode & 1) != 0) l.add(AccessMode.EXECUTE);
         try {
-            p.getFileSystem().provider().checkAccess(p, l.toArray(new AccessMode[0]));
-            // Windows: java.nio ignores a directory's read-only attribute (chmod's, setReadOnly's);
-            // native ooRexx does not (File.testGroup TEST_FILE_READWRITE_DIRECTORY_EXIST)
-            if ((mode & 2) != 0 && WinPath.WINDOWS && Boolean.TRUE.equals(Files.getAttribute(p, "dos:readonly"))) {
-                return EACCES;
+            // Windows, writing: the read-only attribute alone, of a link itself, as libuv's
+            // access() and as platform/hosted takes it (r14125): a directory's canWrite, and a
+            // file without permission to write that SysFileDelete deletes, as natively
+            if ((mode & 2) != 0 && WinPath.WINDOWS) {
+                if (Files.readAttributes(p, DosFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isReadOnly()) return EACCES;
+                if (l.isEmpty()) return 0;
             }
+            p.getFileSystem().provider().checkAccess(p, l.toArray(new AccessMode[0]));
             return 0;
         } catch (IOException | RuntimeException x) {
             return error(x);
@@ -495,7 +497,8 @@ final class FileSys {
         } catch (UnsupportedOperationException x) {
             // no POSIX permissions here: what DOS attributes can say, the write bit
             try {
-                Files.setAttribute(p, "dos:readonly", (mode & 0222) == 0);
+                // a link's own, as SetFileAttributes()
+                Files.getFileAttributeView(p, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).setReadOnly((mode & 0222) == 0);
                 return 0;
             } catch (IOException | RuntimeException y) {
                 return ENOTSUP;
