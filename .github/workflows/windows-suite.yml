@@ -29,7 +29,7 @@ on:
         default: '25'
       test_rev:
         description: test/trunk revision
-        default: '14202'
+        default: '14211'
       test_patch:
         description: A patch to test/trunk that is not there yet (a file of this repository, patch -p1), or nothing
         default: ''

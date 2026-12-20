@@ -1070,12 +1070,11 @@ either is 3 (it was 2), and to a link to a read-only file 5 (32 since r14171's `
 A named pipe opened by its name on Windows (`\\.\pipe\...`) is as natively since r14198 (#2265): a
 transient stream, one connection, the open's own, and none for `QUERY EXISTS`, which asks
 `WaitNamedPipe()` (Java 22 and later) or lists the pipes (before; this computer's only,
-`tests/probe/pipes`). `LINES` and `CHARS` count only what has been read already, so they are 0 right
-after the open, natively too: read with `LINEIN` until the state is not `READY`. Measured with
+`tests/probe/pipes`). `LINES` and `CHARS` are always 0, natively too (Windows gives a pipe's mode with no
+permissions, so the stream is not `readable`): read with `LINEIN` until the state is not `READY`. Measured with
 `tests/windows/named-pipes.rex` (`results/named-pipes-windows-r14201/`): Java 25 and 21 differ from
 native r14202 in one thing, the name with forward slashes (`//./pipe/x`), which native does not find
-(it takes it for `pipe\x`) and `JAVA` does. Trunk's five tests of #2265 pass under `JAVA` with
-`tests/trunk/named-pipes-java.patch` (run 50646622939); without it they are skipped.
+(it takes it for `pipe\x`: sent to the bugs chain) and `JAVA` does. Trunk's five tests of #2265 run under `JAVA` since test r14211, and pass (run 50646622939).
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
@@ -1088,7 +1087,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Now, 20/12/2026:** `0001-wasm-windows-pipes` (`JAVA`: `fstat()` of a named pipe on a Windows host), not in trunk yet. Before it: `wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`) is trunk's r14189, `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 20/12/2026:** `wasm-windows-pipes` (`JAVA`: `fstat()` of a named pipe on a Windows host) is trunk's r14210, `wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`) is trunk's r14189, `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
