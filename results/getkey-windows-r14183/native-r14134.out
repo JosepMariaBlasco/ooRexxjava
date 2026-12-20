@@ -1,0 +1,31 @@
+Open Object Rexx Version 5.3.0 r14134
+== REXXJ_SERVER=[]
+-- special.py
+Ctrl+C                   'READY1' | 'key 03' | 'DONE'
+Ctrl+Z                   'READY1' | 'key 1A' | 'DONE'
+Ctrl+D                   'READY1' | 'key 04' | 'DONE'
+Tab                      'READY1' | 'key 09' | 'DONE'
+Esc                      'READY1' | 'key 1B' | 'DONE'
+Backspace                'READY1' | 'key 08' | 'DONE'
+Enter                    'READY1' | 'key 0D' | 'DONE'
+Up                       'READY1' | 'key E048' | 'DONE'
+F1                       'READY1' | 'key 003B' | 'DONE'
+F12                      'READY1' | 'key E086' | 'DONE'
+Delete                   'READY1' | 'key E053' | 'DONE'
+Alt+a                    'READY1' | 'key 61' | 'DONE'
+e acute                  'READY1' | 'key 82' | 'DONE'
+euro                     'READY1' | 'key 3F' | 'DONE'
+Ctrl+C, echo             'READY1\x03' | 'key 03' | 'DONE'
+Tab, echo                'READY1' | 'key 09' | 'DONE'
+Enter, echo              'READY1' | 'key 0D' | 'DONE'
+Up, echo                 'READY1\xe0H' | 'key E048' | 'DONE'
+e acute, echo            'READY1\x82' | 'key 82' | 'DONE'
+Ctrl+C, then in LINEIN   'READY1' | 'key 03' | 'READY2line' | '1456 *-* Method UNKNOWN with scope "Monitor" in package "REXX" (no source available).' | '9 *-* say "DONE";' | 'Error 4 running REXX line 1456:  Program interrupted.' | 'Error 4.1:  Program interrupted with HALT condition.'
+Ctrl+C, then a line      'READY1' | 'key 03' | 'READY2hola' | 'line hola' | 'DONE'
+-- getkey.py
+-- halt.py
+ready True
+Ctrl+C alone did not end the wait; now a key
+ended True
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1key 03\r\nREADY2\x1b[2;7Hz\x1b[2;8H\x1b[2;8Hhola\x1b[2;12H\x1b[2;12H\r\nline zhola\r\nDONE\r\n'
+(exit 0)

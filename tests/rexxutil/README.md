@@ -14,4 +14,5 @@ Run each with native ooRexx and with `dist/rexxj` (also with `REXXJ_SERVER=1`) a
   As an ordinary user, with standard input from `/dev/null`.
 - `catalog.rex`: `SysGetMessage(X)`; first `gencat m.cat m.msg`.
 - On Windows: `../windows/rexxutil.rex` and `../windows/getkey/getkey.rex` (oorexxwasm's); in a warm JVM,
-  `../windows/getkey/warm.rex`.
+  `../windows/getkey/warm.rex`; `../windows/getkey/native.rex`: the keys that are no letter too, and
+  with native ooRexx (`windows-probe.yml`, its input `native`).

@@ -1,0 +1,62 @@
+== REXXJ_SERVER=[]
+-- special.py
+Ctrl+C                   (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+Z                   'READY1' | 'key' | 'DONE'
+Ctrl+D                   'READY1' | 'key 04' | 'DONE'
+Tab                      'READY1' | 'key 09' | 'DONE'
+Esc                      (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Backspace                'READY1' | 'key 08' | 'DONE'
+Enter                    'READY1' | 'key 0D' | 'DONE'
+Up                       (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+F1                       (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+F12                      (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Delete                   (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Alt+a                    'READY1' | 'key 61' | 'DONE'
+e acute                  'READY1' | 'key 82' | 'DONE'
+euro                     'READY1' | 'key 3F' | 'DONE'
+Ctrl+C, echo             (no key; then z) 'READY1z' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Tab, echo                'READY1' | 'key 09' | 'DONE'
+Enter, echo              'READY1' | 'key 0D' | 'DONE'
+Up, echo                 (no key; then z) 'READY1z' | 'key 7A' | 'DONE'
+e acute, echo            'READY1\xe9' | 'key 82' | 'DONE'
+Ctrl+C, then in LINEIN   (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+C, then a line      (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+-- getkey.py
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1READY2bREADY3\r\nkeys 61 62 0D\r\nREADY4\x1b[3;7Hhola\x1b[3;11H\x1b[3;11H\r\nline hola\r\n\x1b[?7l\x1b[?7h\x1b[H\x1b[2J\x1b[3J\x1b[1;1HSysCls 0\r\nDONE\r\n'
+-- halt.py
+ready True
+Ctrl+C alone did not end the wait; now a key
+ended True
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1HALT\r\nDONE\r\nTerminate batch job (Y/N)? '
+== REXXJ_SERVER=[1]
+-- special.py
+Ctrl+C                   (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+Z                   'READY1' | 'key' | 'DONE'
+Ctrl+D                   'READY1' | 'key 04' | 'DONE'
+Tab                      'READY1' | 'key 09' | 'DONE'
+Esc                      (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Backspace                'READY1' | 'key 08' | 'DONE'
+Enter                    'READY1' | 'key 0D' | 'DONE'
+Up                       (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+F1                       (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+F12                      (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Delete                   (no key; then z) 'READY1' | 'key 7A' | 'DONE'
+Alt+a                    'READY1' | 'key 61' | 'DONE'
+e acute                  'READY1' | 'key 82' | 'DONE'
+euro                     'READY1' | 'key 3F' | 'DONE'
+Ctrl+C, echo             (no key; then z) 'READY1z' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Tab, echo                'READY1' | 'key 09' | 'DONE'
+Enter, echo              'READY1' | 'key 0D' | 'DONE'
+Up, echo                 (no key; then z) 'READY1z' | 'key 7A' | 'DONE'
+e acute, echo            'READY1\xe9' | 'key 82' | 'DONE'
+Ctrl+C, then in LINEIN   (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+C, then a line      (no key; then z) 'READY1' | 'HALT 5' | 'DONE' | 'Terminate batch job (Y/N)?'
+-- getkey.py
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1READY2bREADY3\r\nkeys 61 62 0D\r\nREADY4\x1b[3;7Hhola\x1b[3;11H\x1b[3;11H\r\nline hola\r\n\x1b[?7l\x1b[?7h\x1b[H\x1b[2J\x1b[3J\x1b[1;1HSysCls 0\r\nDONE\r\n'
+-- halt.py
+ready True
+Ctrl+C alone did not end the wait; now a key
+ended True
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1HALT\r\nDONE\r\nTerminate batch job (Y/N)? '
+rexxjs: server stopped
+(exit 0)

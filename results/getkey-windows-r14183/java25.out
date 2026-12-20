@@ -1,0 +1,60 @@
+== REXXJ_SERVER=[]
+-- special.py
+Ctrl+C                   'READY1' | 'key 03' | 'DONE'
+Ctrl+Z                   'READY1' | 'key 1A' | 'DONE'
+Ctrl+D                   'READY1' | 'key 04' | 'DONE'
+Tab                      'READY1' | 'key 09' | 'DONE'
+Esc                      'READY1' | 'key 1B' | 'DONE'
+Backspace                'READY1' | 'key 08' | 'DONE'
+Enter                    'READY1' | 'key 0D' | 'DONE'
+Up                       'READY1' | 'key E048' | 'DONE'
+F1                       'READY1' | 'key 003B' | 'DONE'
+F12                      'READY1' | 'key E086' | 'DONE'
+Delete                   'READY1' | 'key E053' | 'DONE'
+Alt+a                    'READY1' | 'key 61' | 'DONE'
+e acute                  'READY1' | 'key 82' | 'DONE'
+euro                     'READY1' | 'key 3F' | 'DONE'
+Ctrl+C, echo             'READY1\x03' | 'key 03' | 'DONE'
+Tab, echo                'READY1' | 'key 09' | 'DONE'
+Enter, echo              'READY1' | 'key 0D' | 'DONE'
+Up, echo                 'READY1\xe0H' | 'key E048' | 'DONE'
+e acute, echo            'READY1\x82' | 'key 82' | 'DONE'
+Ctrl+C, then in LINEIN   'READY1' | 'key 03' | 'READY2line' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+C, then a line      'READY1' | 'key 03' | 'READY2hola' | 'line hola' | 'DONE'
+-- getkey.py
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1READY2bREADY3\r\nkeys 61 62 0D\r\nREADY4\x1b[3;7Hhola\x1b[3;11H\x1b[3;11H\r\nline hola\r\n\x1b[?7l\x1b[?7h\x1b[H\x1b[2J\x1b[3J\x1b[1;1HSysCls 0\r\nDONE\r\n'
+-- halt.py
+ready True
+ended True
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1key 03\r\nREADY2\x1b[2;7Hhola\x1b[2;11H\x1b[2;11H\r\nline hola\r\nDONE\r\n'
+== REXXJ_SERVER=[1]
+-- special.py
+Ctrl+C                   'READY1' | 'key 03' | 'DONE'
+Ctrl+Z                   'READY1' | 'key 1A' | 'DONE'
+Ctrl+D                   'READY1' | 'key 04' | 'DONE'
+Tab                      'READY1' | 'key 09' | 'DONE'
+Esc                      'READY1' | 'key 1B' | 'DONE'
+Backspace                'READY1' | 'key 08' | 'DONE'
+Enter                    'READY1' | 'key 0D' | 'DONE'
+Up                       'READY1' | 'key E048' | 'DONE'
+F1                       'READY1' | 'key 003B' | 'DONE'
+F12                      'READY1' | 'key E086' | 'DONE'
+Delete                   'READY1' | 'key E053' | 'DONE'
+Alt+a                    'READY1' | 'key 61' | 'DONE'
+e acute                  'READY1' | 'key 82' | 'DONE'
+euro                     'READY1' | 'key 3F' | 'DONE'
+Ctrl+C, echo             'READY1\x03' | 'key 03' | 'DONE'
+Tab, echo                'READY1' | 'key 09' | 'DONE'
+Enter, echo              'READY1' | 'key 0D' | 'DONE'
+Up, echo                 'READY1\xe0H' | 'key E048' | 'DONE'
+e acute, echo            'READY1\x82' | 'key 82' | 'DONE'
+Ctrl+C, then in LINEIN   'READY1' | 'key 03' | 'READY2' | 'HALT 8' | 'DONE' | 'Terminate batch job (Y/N)?'
+Ctrl+C, then a line      'READY1' | 'key 03' | 'READY2hola' | 'line hola' | 'DONE'
+-- getkey.py
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1READY2bREADY3\r\nkeys 61 62 0D\r\nREADY4\x1b[3;7Hhola\x1b[3;11H\x1b[3;11H\r\nline hola\r\n\x1b[?7l\x1b[?7h\x1b[H\x1b[2J\x1b[3J\x1b[1;1HSysCls 0\r\nDONE\r\n'
+-- halt.py
+ready True
+ended True
+'\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hREADY1key 03\r\nREADY2\x1b[2;7Hhola\x1b[2;11H\x1b[2;11H\r\nline hola\r\nDONE\r\n'
+rexxjs: server stopped
+(exit 0)

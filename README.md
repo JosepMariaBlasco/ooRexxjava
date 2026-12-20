@@ -988,7 +988,8 @@ with a warm JVM and without (run 50624655864). The whole suite, test/trunk r1418
 **440 of 462** (`suite-jvm-r14183-server.csv`), relayed **441 of 462**
 (`suite-jvm-r14183-relay.csv`), as on r14171. Windows, Java 25, warm JVM: **438 of 462** (run
 50623666626, `suite-jvm-r14183-windows-java25.csv`); one more than on r14171 because `SysSleep`,
-which is flaky, passed.
+which is flaky, passed. The same day, with `patches/0001-wasm-windows-keys`: Linux, warm JVM, 440 again;
+Windows 437 (run 50627582547, `suite-jvm-r14183-windows-java25-keys.csv`), `SysSleep` failing again.
 
 ## RexxUtil and the host
 
@@ -997,7 +998,7 @@ What the host does not tell is an error, never a made-up value (oorexxwasm's rul
 
 | | Linux | Windows |
 |---|---|---|
-| `SysGetKey` | without Enter, as natively; with `stty` | without Enter, Java 22 and later; with Java 21 and older, Enter is needed |
+| `SysGetKey` | without Enter, as natively; with `stty` | as natively, with `_getch()`, Java 22 and later; with Java 21 and older, Enter is needed |
 | `SysQueryProcess` | from `/proc`; `PTIME` and `PMEM` include the JVM | Java 22 and later (else error 40.1, but `PID` and `PPID`) |
 | `SysSetPriority` | all the JVM's threads, with `renice` | the class, Java 22 and later; a level other than 0 is 50 |
 | `SysGetErrorText` | the C library's | Windows' own (`net helpmsg` with Java 21 and older) |
@@ -1029,14 +1030,21 @@ a command that reads goes on where natively it would (before: a transient stream
 the same as native on Linux (r14061) and Windows (r14118), with or without a warm JVM, but for one
 case, decided by the user: when somebody has read from the file before, as in
 `(read x; rexx prog.rex) < file`, the program begins where the file is; native goes back to its
-beginning. Not in the embedded mode (a Java host's standard input is the host's). On Windows Ctrl-C while it waits is a HALT
-only when a key comes. On macOS `PTIME` and `PMEM` are errors.
+beginning. Not in the embedded mode (a Java host's standard input is the host's). On Windows `SysGetKey` gives
+what native's does (20/12/2026, `tests/windows/getkey/special.py`, `results/getkey-windows-r14183/`):
+Ctrl-C is the key `'03'x`, not a HALT; Ctrl-Z, Esc, and the arrows and function keys, in two calls
+(`'E0'x` `'48'x`). On macOS `PTIME` and `PMEM` are errors.
 
 On Windows, links, junctions and files in use are as natively (`tests/windows/links.rex`,
 `results/links-r14101/`), since r14108: a broken link is deleted, a
 junction is a link, a link to a directory is a directory also when what it names does not
-exist, and copying a file that is open in a stream is error 32. One difference left:
-`SysFileCopy` of a broken link whose target's directory does not exist either gives 2 (3).
+exist, and copying a file that is open in a stream is error 32. Since 20/12/2026 no line differs
+(`results/links-r14183/`): `SysFileCopy` of a broken link whose target's directory does not exist
+either is 3 (it was 2), and to a link to a read-only file 5 (32 since r14171's `access()`).
+
+A named pipe opened by its name on Windows (`\\.\pipe\...`, `tests/windows/named-pipes.rex`,
+oorexxwasm's): native r14134 opens none (`ERROR:2`). `JAVA` writes to one; but it takes a pipe for a
+persistent stream, and reading one may wait for ever.
 
 Why, and the measurements, in
 [`docs/java-from-rexx-design.md`](docs/java-from-rexx-design.md) ("Memory
@@ -1049,7 +1057,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 16/12/2026:** `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Waiting since 20/12/2026:** `0001-wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`). In trunk already: `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
