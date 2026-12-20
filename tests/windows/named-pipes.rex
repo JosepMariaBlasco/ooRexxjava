@@ -16,6 +16,13 @@ call write "np-writeonly.rex", 'parse arg p; s = .stream~new(p); say "open" s~op
   'say s~lineout("hello") s~lineout("there") s~charout("abc") s~state; say "close" s~close'
 call write "np-both.rex", 'parse arg p; s = .stream~new(p); say "open" s~open("BOTH") "type" s~query("STREAMTYPE");',
   'say s~lineout("hello") "["s~linein"] ["s~linein"]" s~lineout("again") s~state; say "close" s~close'
+call write "np-exists.rex", 'parse arg p; s = .stream~new(p); say "exists" (s~query("EXISTS") == p) "File" .File~new(p)~exists .File~new(p)~isFile .File~new(p)~isDirectory "SysFileExists" SysFileExists(p) "qualify" (qualify(p) == p);',
+  'say "BIF" (stream(p, "C", "QUERY EXISTS") == p) "slashes" (stream(translate(p, "/", "\"), "C", "QUERY EXISTS") == p) "case" (stream(translate(p), "C", "QUERY EXISTS") \== "")'
+call write "np-waited.rex", 'parse arg p; s = .stream~new(p); say "open" s~open("READ"); call SysSleep 1;',
+  'say "lines" s~lines "chars" s~chars "["s~linein"] lines" s~lines "chars" s~chars "["s~linein"] lines" s~lines "chars" s~chars "["s~linein"]" s~state "lines" s~lines; say "close" s~close'
+call write "np-size.rex", 'parse arg p; s = .stream~new(p); say "open" s~open("READ") "size ["s~query("SIZE")"] seek ["s~seek("=1")"]" s~state "handle" (s~query("HANDLE") \== ""); say "close" s~close'
+call write "np-fail.rex", 'parse arg p; s = .stream~new(p); say "exists ["s~query("EXISTS")"]" SysFileExists(p); do m over "READ", "WRITE", "BOTH"; say m s~open(m) s~state; call s~close; end;',
+  'say "linein ["linein(p)"]" stream(p); say "lineout" lineout(p, "x") stream(p); say "lines" lines(p) "chars" chars(p)'
 parse source . . me
 address system 'node "'filespec("location", me)'named-pipes.js" "'.RexxInfo~executable'"'
 exit 0
