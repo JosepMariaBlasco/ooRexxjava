@@ -46,7 +46,9 @@ for name, (text, *keys) in progs.items():
             end = time.time() + seconds
             while word not in t() and time.time() < end: time.sleep(.02)
         upto("go", 60); time.sleep(.6)
-        for k in keys: p.write(k); upto("EXIT", 1.0)
+        try:
+            for k in keys: p.write(k); upto("EXIT", 1.0)
+        except EOFError: pass                   # it has ended already
         upto("EXIT", 3)
         s = t().split("go", 1)[-1].replace(f, "PROG")
         seen["|".join(l.strip() for l in s.splitlines() if l.strip()) + ("" if "EXIT" in s else "  STILL WAITING")] += 1

@@ -373,6 +373,7 @@ final class Run {
         if (in != null) ob.withStdin(new KeepOpenIn(in), o.inTty);
         else if (file != null) ob.withStdin(new KeepOpenIn(stdin), false);
         else if (signalInput != null) ob.withStdin(new KeepOpenIn(stdin), Terminal.terminal(0) == 1);
+        else if (stdin instanceof SignalInput.Console) ob.withStdin(new KeepOpenIn(stdin), true);
         else if (stdin != System.in) ob.withStdin(new KeepOpenIn(stdin), false);     // SignalInput.Device
         if (out != null) ob.withStdout(new KeepOpenOut(out), o.outTty);
         if (err != null) ob.withStderr(new KeepOpenOut(err), o.errTty);

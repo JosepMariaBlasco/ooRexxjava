@@ -46,7 +46,7 @@ final class SignalInput extends InputStream {
 
     /** The input that path (/proc/PID/fd/0) names, if it is of the kind this is for; else plain. */
     static InputStream of(Path path, InputStream plain) {
-        if (WinPath.WINDOWS) return plain;
+        if (WinPath.WINDOWS) return Console.is() ? new Console(plain) : plain;
         try {
             String at = Files.readSymbolicLink(path).toString();
             if (!at.startsWith("pipe:[") && !Terminal.named(at)) return at.startsWith("/dev/") ? new Device(plain) : plain;
@@ -85,6 +85,43 @@ final class SignalInput extends InputStream {
                 }
             }
             return in.read(b, off, len);
+        }
+    }
+
+    /**
+     * Windows' console: Ctrl+C ends the read there, with nothing read, and the handler runs
+     * in a thread of its own, which may come later: the program went on for some clauses, or
+     * ended, before its HALT (native ooRexx has this race too). So a read that gives nothing
+     * waits a little for a signal; with none it was Ctrl+Z, the end of the input.
+     */
+    static final class Console extends java.io.FilterInputStream {
+        private static final int WAIT = 250;            // ms; the JVM takes a few to tell a signal
+
+        Console(InputStream in) { super(in); }
+
+        static boolean is() {
+            int t = Terminal.terminal(0);
+            return t == 1 || t == -1 && System.console() != null;       // -1: Java 21 and older
+        }
+
+        @Override public int read() throws IOException {
+            byte[] b = new byte[1];
+            return read(b, 0, 1) < 0 ? -1 : b[0] & 0xff;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            Run run = Run.current();
+            int before = run == null ? 0 : run.signalCount;
+            int n = in.read(b, off, len);
+            if (n >= 0 || run == null || !run.signalWaiting) return n;
+            try {
+                for (int i = 0; run.signalCount == before && i < WAIT; i++) Thread.sleep(1);
+            } catch (InterruptedException x) {
+                Thread.currentThread().interrupt();
+                return n;
+            }
+            if (run.signalCount == before) return n;
+            throw new Ended();
         }
     }
 
