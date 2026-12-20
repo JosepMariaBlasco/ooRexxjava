@@ -10,7 +10,7 @@ parse source . . me
 if arg(1) \== "again" then exit again(me)
 address system 'whoami /priv | findstr /i "Backup Restore"'
 call RxFuncAdd "SysLoadFuncs", "RexxUtil", "SysLoadFuncs"; call SysLoadFuncs
-d = "access-scratch"                   -- a new directory, left behind at the end
+d = "access-scratch-".RexxInfo~platform    -- a new directory, left behind at the end (ours: one each)
 if SysFileExists(d) then do; say d "exists: remove it first"; exit 1; end
 call SysMkDir d; home = directory(); call directory d
 address system "whoami > who.txt"; who = linein("who.txt"); call stream "who.txt", "c", "close"
