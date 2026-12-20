@@ -443,14 +443,24 @@ static void stop_in_background(void) {
 }
 
 /* 'A': what there is to read without waiting (LINES(), CHARS(): FIONREAD) */
+static int kept = -1;                   /* a byte read to see whether there was one */
+
 static int32_t input_there(void) {
     struct stat st;
+    if (kept >= 0) return 1;
     if (fstat(0, &st) == 0 && S_ISREG(st.st_mode)) {       /* FIONREAD is an int: 2 GB */
         off_t at = lseek(0, 0, SEEK_CUR), left = st.st_size - at;
         return at < 0 || left <= 0 ? 0 : left > INT32_MAX ? INT32_MAX : (int32_t)left;
     }
     int n = 0;
-    return ioctl(0, FIONREAD, &n) < 0 || n < 0 ? 0 : n;
+    if (ioctl(0, FIONREAD, &n) < 0) {
+        /* a device that does not know (/dev/zero): as natively (ooRexx's bug #2251) */
+        unsigned char c;
+        if (read(0, &c, 1) != 1) return 0;
+        kept = c;
+        return 1;
+    }
+    return n < 0 ? 0 : n;
 }
 
 /*
@@ -555,6 +565,12 @@ static int relay_run(int s) {
             if (read32(s, &a) < 0) goto gone;
             want_signal = a < 0;
             if (a < 0) a = a < -(int32_t)sizeof buf ? (int32_t)sizeof buf : -a;
+            if (kept >= 0) {
+                buf[0] = (char)kept;
+                kept = -1;
+                if (frame(s, 'I', 0, buf, 1) < 0) goto gone;
+                break;
+            }
             want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
             stop_in_background();
             break;

@@ -49,10 +49,39 @@ final class SignalInput extends InputStream {
         if (WinPath.WINDOWS) return plain;
         try {
             String at = Files.readSymbolicLink(path).toString();
-            if (!at.startsWith("pipe:[") && !Terminal.named(at)) return plain;
+            if (!at.startsWith("pipe:[") && !Terminal.named(at)) return at.startsWith("/dev/") ? new Device(plain) : plain;
             return new SignalInput(path);
         } catch (IOException | RuntimeException x) {
             return plain;
+        }
+    }
+
+    /**
+     * A device that is not a terminal (/dev/null, /dev/zero): it may not know how many bytes
+     * are waiting, and then whether there are any is seen by reading one, which is kept for
+     * the next read, as natively (SysFile::hasData(), ooRexx's bug #2251).
+     */
+    static final class Device extends java.io.FilterInputStream {
+        private int kept = -1;
+        Device(InputStream in) { super(in); }
+        @Override public synchronized int available() throws IOException {
+            if (kept < 0) kept = in.read();
+            return kept < 0 ? 0 : 1;
+        }
+        @Override public int read() throws IOException {
+            byte[] b = new byte[1];
+            return read(b, 0, 1) < 0 ? -1 : b[0] & 0xff;
+        }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (len == 0) return 0;
+            synchronized (this) {
+                if (kept >= 0) {
+                    b[off] = (byte) kept;
+                    kept = -1;
+                    return 1;
+                }
+            }
+            return in.read(b, off, len);
         }
     }
 

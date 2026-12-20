@@ -957,6 +957,16 @@ tests of #2249) passes too, on Linux in both modes and on Windows (run 498174885
 streams relayed (`REXXJ_SERVER_RELAY=1`, what a terminal has now), Linux **440 of 459**
 (`suite-jvm-r14113-relay.csv`): all but ooSockets'.
 
+The base is r14171 since 20/12/2026. Of the 23 commits since r14113, what `JAVA` compiles:
+r14120 (#2250, `ADDRESS ... WITH INPUT USING`), r14125 (`canRead`, `canWrite` and `SysFileDelete`
+on a Windows host, through our `orxWasmOpen()`), r14127 (#2251, `LINES()` of a device), r14134
+(#2252) and r14167 (#2260). #2251's test asks for `LINES()` 1 of `/dev/zero`, which cannot say how
+much is waiting: a byte is read and kept, as natively (`SignalInput.Device`; relayed,
+`client/rexxjs.c`). The whole suite, test/trunk r14172, Linux: warm JVM **440 of 462**
+(`suite-jvm-r14171-server.csv`), besides ooSockets' 21 only `SysQueryProcess`; relayed **441 of
+462** (`suite-jvm-r14171-relay.csv`), all but ooSockets'. `BEEP` may fail on a busy machine (its
+test wants less than 2 ms).
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
