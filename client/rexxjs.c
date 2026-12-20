@@ -437,8 +437,8 @@ static int key_start(int s, int echo) {
  * come only when something is typed, since we wait for input with poll(): so we do it.
  * Where the signal is ignored, or there is no shell to go on, the read then fails (EIO).
  */
-static void stop_in_background(void) {
-    pid_t front = isatty(0) ? tcgetpgrp(0) : -1;
+static void stop_in_background(int fd) {
+    pid_t front = isatty(fd) ? tcgetpgrp(fd) : -1;
     if (front > 0 && front != getpgrp()) kill(0, SIGTTIN);
 }
 
@@ -464,6 +464,64 @@ static int32_t input_there(void) {
 }
 
 /*
+ * The terminal that the program opens by its name, /dev/tty ('T', relayed or not): ours,
+ * since the server has none; opened once, and read only when asked, as our standard input.
+ */
+static int tty_fd = -1;
+static int32_t tty_want;                /* a read to answer: how much, at most */
+static int tty_signal;                  /* and whether a signal ends it */
+
+static int tty_answer(int s, char what, int32_t v, const void *p, int32_t n) {
+    unsigned char m[6] = { 't', (unsigned char)what, v >> 24, v >> 16, v >> 8, v };
+    if (write_all(s, m, sizeof m) < 0) return -1;
+    return n > 0 ? write_all(s, p, (size_t)n) : 0;
+}
+
+/* the frame after its 'T' */
+static int tty_frame(int s) {
+    static char buf[64 << 10];
+    char what;
+    int32_t a;
+    if (read_full(s, &what, 1) < 0 || read32(s, &a) < 0) return -1;
+    switch (what) {
+    case 'o':
+        if (tty_fd < 0) tty_fd = cloexec(open("/dev/tty", O_RDWR));
+        return tty_answer(s, what, tty_fd < 0 ? errno : 0, NULL, 0);
+    case 'r':
+        tty_signal = a < 0;
+        a = a < 0 ? -a : a;
+        tty_want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
+        stop_in_background(tty_fd);
+        return 0;
+    case 'a': {
+        int n = 0;
+        if (ioctl(tty_fd, FIONREAD, &n) < 0) n = 0;
+        return tty_answer(s, what, n, NULL, 0);
+    }
+    case 'w':
+        if (a < 0 || a > (int32_t)sizeof buf || read_full(s, buf, (size_t)a) < 0) return -1;
+        return tty_answer(s, what, out_all(tty_fd, buf, (size_t)a) < 0 ? errno : 0, NULL, 0);
+    }
+    return -1;
+}
+
+/* there is something to read in it */
+static int tty_read(int s) {
+    static char buf[64 << 10];
+    ssize_t r = read(tty_fd, buf, (size_t)tty_want);
+    if (r < 0 && (errno == EINTR || errno == EAGAIN)) return 0;
+    tty_want = 0;
+    return tty_answer(s, 'r', r < 0 ? -1 : (int32_t)r, buf, (int32_t)r);
+}
+
+/* a signal, already sent on, ends the main thread's read */
+static int tty_signalled(int s) {
+    if (tty_want <= 0 || !tty_signal) return 0;
+    tty_want = 0;
+    return tty_answer(s, 'r', -2, NULL, 0);
+}
+
+/*
  * The relayed run: frames from the server (our output, reads of our input, commands to
  * run) and to it (signals, what we read, the commands' captured output and end), until
  * its 'X'. Returns the exit code, or 70 if the server went away.
@@ -480,6 +538,8 @@ static int relay_run(int s) {
         p[n++] = (struct pollfd){ s, POLLIN, 0 };
         p[n++] = (struct pollfd){ sigpipe_fds[0], POLLIN, 0 };
         if (want > 0 || key_wanted) p[n++] = (struct pollfd){ 0, POLLIN, 0 };
+        int tty_at = n;
+        if (tty_want > 0) p[n++] = (struct pollfd){ tty_fd, POLLIN, 0 };
         int fixed = n;
         for (command *c = commands; c && n < 61; c = c->next) {
             if (c->out >= 0) { who[n] = c; p[n++] = (struct pollfd){ c->out, POLLIN, 0 }; }
@@ -499,7 +559,8 @@ static int relay_run(int s) {
                 else if (sig == SIGCONT) {
                     /* stopped and continued: the shell has put its own settings */
                     if (key_wanted) tcsetattr(0, TCSANOW, &key_raw);
-                    else if (want > 0) stop_in_background();     /* bg, not fg */
+                    else if (want > 0) stop_in_background(0);     /* bg, not fg */
+                    if (tty_want > 0) stop_in_background(tty_fd);
                 } else {
                     unsigned char m[5] = { 'S', 0, 0, 0, sig };
                     write_all(s, m, 5);
@@ -508,6 +569,7 @@ static int relay_run(int s) {
                         want = 0;
                         if (frame(s, 'I', 0, NULL, -2) < 0) goto gone;
                     }
+                    if (tty_signalled(s) < 0) goto gone;
                 }
             }
         }
@@ -524,6 +586,7 @@ static int relay_run(int s) {
                 if (frame(s, 'I', 0, buf, r < 0 ? -1 : (int32_t)r) < 0) goto gone;
             }
         }
+        if (fixed > tty_at && tty_want > 0 && p[tty_at].revents && tty_read(s) < 0) goto gone;
         for (int i = fixed; i < n; i++) {
             if (!p[i].revents) continue;
             command *c = who[i];
@@ -572,7 +635,7 @@ static int relay_run(int s) {
                 break;
             }
             want = a < 1 ? 1 : a > (int32_t)sizeof buf ? (int32_t)sizeof buf : a;
-            stop_in_background();
+            stop_in_background(0);
             break;
         case 'G':
             if (read32(s, &a) < 0 || key_start(s, a) < 0) goto gone;
@@ -598,6 +661,9 @@ static int relay_run(int s) {
             if (write_all(s, m, sizeof m) < 0) goto gone;
             break;
         }
+        case 'T':
+            if (tty_frame(s) < 0) goto gone;
+            break;
         case 'C':
             if (start_command(s) < 0) goto gone;
             break;
@@ -858,12 +924,13 @@ int main(int argc, char **argv) {
     }
     if (relayed) return relay(s);
 
-    /* wait for the answer, sending signals on */
+    /* wait for the answer, sending signals on; and what the program does with /dev/tty */
     unsigned char ans[13];
-    size_t got = 0;
+    relay_sock = s;
+    forward(SIGCONT);
     for (;;) {
-        struct pollfd p[2] = { { s, POLLIN, 0 }, { sigpipe_fds[0], POLLIN, 0 } };
-        if (poll(p, 2, -1) < 0) {
+        struct pollfd p[3] = { { s, POLLIN, 0 }, { sigpipe_fds[0], POLLIN, 0 }, { tty_fd, POLLIN, 0 } };
+        if (poll(p, tty_want > 0 ? 3 : 2, sb_at < sb_n ? 0 : -1) < 0) {
             if (errno == EINTR) continue;
             perror("rexxjs: poll");
             return 70;
@@ -871,19 +938,23 @@ int main(int argc, char **argv) {
         if (p[1].revents & POLLIN) {
             unsigned char sig;
             if (read(sigpipe_fds[0], &sig, 1) == 1) {
-                unsigned char m[5] = { 'S', 0, 0, 0, sig };
-                write_all(s, m, 5);
+                if (sig == SIGCONT) {
+                    if (tty_want > 0) stop_in_background(tty_fd);     /* bg, not fg */
+                } else {
+                    unsigned char m[5] = { 'S', 0, 0, 0, sig };
+                    write_all(s, m, 5);
+                    if (tty_signalled(s) < 0) goto gone;
+                }
             }
         }
-        if (p[0].revents & (POLLIN | POLLHUP | POLLERR)) {
-            ssize_t r = read(s, ans + got, sizeof ans - got);
-            if (r < 0 && errno == EINTR) continue;
-            if (r <= 0) {
-                fprintf(stderr, "rexxjs: the server went away\n");
-                return 70;
+        if (tty_want > 0 && p[2].revents && tty_read(s) < 0) goto gone;
+        if ((p[0].revents & (POLLIN | POLLHUP | POLLERR)) || sb_at < sb_n) {
+            if (read_full(s, ans, 1) < 0) goto gone;
+            if (ans[0] != 'T') {
+                if (read_full(s, ans + 1, sizeof ans - 1) < 0) goto gone;
+                break;
             }
-            got += (size_t)r;
-            if (got == sizeof ans) break;
+            if (tty_frame(s) < 0) goto gone;
         }
     }
     if (ans[0] == 'N') {
@@ -912,4 +983,7 @@ int main(int argc, char **argv) {
     if (kind[2] == 'F') lseek(2, 0, SEEK_END);
     if (kind[0] == 'F' && in_at >= 0) lseek(0, in_at, SEEK_SET);
     return rc & 0xff;
+gone:
+    fprintf(stderr, "rexxjs: the server went away\n");
+    return 70;
 }

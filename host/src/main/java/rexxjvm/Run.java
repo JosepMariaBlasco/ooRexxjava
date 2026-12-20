@@ -149,6 +149,8 @@ final class Run {
          * commands the program runs are started by the client (Host, Relay).
          */
         Relay relay;
+        /** A server's run: who opens /dev/tty, the client's terminal (Ttys); null: the process. */
+        java.util.function.Supplier<Relay> ttyClient;
     }
 
     // ---- the run ------------------------------------------------------------------------
@@ -209,6 +211,10 @@ final class Run {
     final java.nio.channels.FileChannel inFile;
     /** The relay of a server's client (Options.relay); null if none. */
     final Relay relay;
+    /** Who has the run's /dev/tty (Options.ttyClient); null: the process. */
+    final java.util.function.Supplier<Relay> ttyClient;
+    /** The terminals that the program opens by name; null on Windows. */
+    private final Ttys ttys;
     /** The standard input, if a signal ends its reads that way; else null. */
     private final SignalInput signalInput;
     final Memory memory;
@@ -329,6 +335,8 @@ final class Run {
         loader = o.loader;
         inFile = o.inFile;
         relay = o.relay;
+        ttyClient = o.ttyClient;
+        ttys = WinPath.WINDOWS ? null : new Ttys(this);
 
         // the module, and its argv: a .wasm file first, else the one translated at build time
         List<String> args = o.args;
@@ -416,8 +424,9 @@ final class Run {
         HostFunction spawn = new HostFunction("wasi", "thread-spawn",
             List.of(ValType.I32), List.of(ValType.I32), (inst, a) -> new long[] { spawn((int) a[0]) });
         MemoryImport mi = module.memoryImport;
+        HostFunction[] calls = file != null ? file.over(wasi.toHostFunctions()) : wasi.toHostFunctions();
         imports = ImportValues.builder()
-            .addFunction(file != null ? file.over(wasi.toHostFunctions()) : wasi.toHostFunctions())
+            .addFunction(ttys != null ? ttys.over(calls) : calls)
             .addFunction(spawn)
             .addFunction(Host.functions().toArray(new HostFunction[0]))
             .addFunction(RxApi.functions().toArray(new HostFunction[0]))
@@ -571,6 +580,7 @@ final class Run {
         if (signalWaiting) {
             signals.offer(number);
             if (signalInput != null) signalInput.signal();
+            if (ttys != null) ttys.signal();
         } else if (process) {
             System.out.flush();
             restoreTerminal();
@@ -656,6 +666,7 @@ final class Run {
         for (Integer h : new ArrayList<>(apiHandles)) RxApi.close(h);
         for (Integer h : new ArrayList<>(files)) FileSys.devClose(h);
         files.clear();
+        if (ttys != null) ttys.close();
         Jni.releaseRun(id);
         try {
             wasi.close();

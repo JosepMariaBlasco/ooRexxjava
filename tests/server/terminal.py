@@ -5,7 +5,7 @@ import pty, os, sys, time, select, tempfile
 def program(text):
     f = tempfile.NamedTemporaryFile("w", suffix=".rex", delete=False); f.write(text); f.close(); return f.name
 rexx = " ".join(sys.argv[1:]); fails = 0
-def case(name, text, steps, *expected, after=""):
+def case(name, text, steps, *expected, after="", before=""):
     """steps: (what to wait for, what to type then); then what the output must have"""
     global fails
     pid, fd = pty.fork()
@@ -19,7 +19,7 @@ def case(name, text, steps, *expected, after=""):
                 try: out += os.read(fd, 4096)
                 except OSError: break
         return s in out[start:]
-    os.write(fd, (rexx + " " + program(text) + after + "\n").encode())
+    os.write(fd, (before + rexx + " " + program(text) + after + "\n").encode())
     at = 0; ok = True
     for wait, keys in steps:
         ok = upto(wait, at) and ok
@@ -43,6 +43,11 @@ case("in the background, reading: stopped, then fg", 'say "go"; l = linein(); sa
      [(b"go\r", b"\n"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", after=" &")
 case("bg while it reads: stopped again, then fg", 'say "go"; l = linein(); say "got="l\n',
      [(b"go\r", b"\x1a"), (b"Stopped", b"bg\n"), (b"&", b"\n"), (b"Stopped", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r")
+for how, before in ("", ""), (", the standard input a pipe", "echo x | "):
+    case("/dev/tty: Ctrl-Z as it reads, the shell, fg" + how, 'say "go"; l = linein("/dev/tty"); say "got="l\n',
+         [(b"go\r", b"\x1a"), (b"Stopped", b"echo she''ll\n"), (b"\rshell\r", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", before=before)
+    case("/dev/tty: bg while it reads, then fg" + how, 'say "go"; l = linein("/dev/tty"); say "got="l\n',
+         [(b"go\r", b"\x1a"), (b"Stopped", b"bg\n"), (b"&", b"\n"), (b"Stopped", b"fg\n"), (b"rex\r", b"abc\n")], b"got=abc\r", before=before)
 case("type-ahead left for the shell", 'say "go"; "sleep 2"\n', [(b"go\r", b"echo she''ll\n")], b"\rshell\r")
 case("a pipe after it", 'do i = 1 to 5; say "n"i; end; parse pull l; say "l="l\n', [(b"", b"abc\n")], b"N5\r", b"L=ABC\r", after=" | tr a-z A-Z")
 case("the exit code", 'exit 7\n', [], b"rc=7\r", after='; echo r""c=$?')

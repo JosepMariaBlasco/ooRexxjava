@@ -964,7 +964,8 @@ on a Windows host, through our `orxWasmOpen()`), r14127 (#2251, `LINES()` of a d
 much is waiting: a byte is read and kept, as natively (`SignalInput.Device`; relayed,
 `client/rexxjs.c`). The whole suite, test/trunk r14172, Linux: warm JVM **440 of 462**
 (`suite-jvm-r14171-server.csv`), besides ooSockets' 21 only `SysQueryProcess`; relayed **441 of
-462** (`suite-jvm-r14171-relay.csv`), all but ooSockets'. `BEEP` may fail on a busy machine (its
+462** (`suite-jvm-r14171-relay.csv`), all but ooSockets'; the same on the same day with
+`/dev/tty` (below). `BEEP` may fail on a busy machine (its
 test wants less than 2 ms).
 
 Windows, Java 25, warm JVM: **437 of 462** (run 50610566673, `suite-jvm-r14171-windows-java25.csv`),
@@ -997,7 +998,15 @@ the client reads the key (`Relay.java`, frame `G`); on Linux too. A signal that 
 the main thread waits for a line of the terminal or of a pipe (`LINEIN`, `PULL`, `CHARIN`) ends
 the read, as natively: NOTREADY, and the HALT at once (Linux, with or without a warm JVM:
 `SignalInput.java`; in the warm JVM with a terminal, the client's answer; `tests/rexxutil/halt-read.py`,
-the same as native's line for line). Not a read of `/dev/tty` opened by its name. `LINES()` and
+the same as native's line for line). A terminal
+that the program opens by its name, `/dev/tty` or `/dev/pts/0`, is one for it since 20/12/2026:
+Ctrl-C ends its reads, `LINES()` and `CHARS()` do not wait, and what is written comes out at once
+(`Ttys.java` answers WASI's calls for it). In a warm JVM `/dev/tty` is the client's, which opens,
+reads and writes it, also with the standard input a pipe or a file (`Relay.java`, frame `T`); before,
+nothing could be read or written there. `tests/rexxutil/dev-tty.py`, 21 cases, gives the same as native
+r14134 line for line, with or without a warm JVM, relayed or not. What is left: in a warm JVM whose
+client's standard input is not a terminal, a command that the program runs has no `/dev/tty` (the
+server runs it). `LINES()` and
 `CHARS()` of the standard input say whether there is something to read now, as natively, in a warm
 JVM too since 16/12/2026 (they were always 0 there for a pipe, and for a file where the streams are
 relayed, so that `do while lines()` read nothing): `tests/server/lines.py`, `tests/windows/lines.rex`.

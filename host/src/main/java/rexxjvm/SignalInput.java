@@ -56,6 +56,9 @@ final class SignalInput extends InputStream {
         }
     }
 
+    /** A terminal that the program opens by its name (Ttys); it fails if it cannot be read. */
+    static SignalInput terminal(Path path) throws IOException { return new SignalInput(path); }
+
     /**
      * A device that is not a terminal (/dev/null, /dev/zero): it may not know how many bytes
      * are waiting, and then whether there are any is seen by reading one, which is kept for

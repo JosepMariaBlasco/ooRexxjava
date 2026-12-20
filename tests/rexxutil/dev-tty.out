@@ -1,0 +1,123 @@
+== linein -> 0
+go
+abc
+l=<abc>
+
+== charin -> 0
+go
+abc
+l=<ab> c
+
+== two lines, two streams -> 0
+go
+uno
+a=uno
+dos
+b= dos
+tres
+c=tres
+
+== lines, chars, query -> 0
+go
+ERROR:2 0 0 TRANSIENT READY
+n
+abc
+l=abc 0 0 READY READY:
+
+== lines with a line waiting -> 0
+go
+abc
+1 1
+l=abc
+
+== Ctrl-D -> 0
+go
+l=<> NOTREADY
+
+== Ctrl-C, trapped -> -2
+go
+^CHALT rc=<NOTREADY>
+
+== Ctrl-C, not trapped -> -2
+go
+^C     1 *-* l = linein("/dev/tty");
+Error 4 running PROG line 1:  Program interrupted.
+Error 4.1:  Program interrupted with HALT condition.
+
+== Ctrl-C, charin -> -2
+go
+^CHALT rc=<ERROR>
+
+== Ctrl-C, then a line -> -2
+go
+^CHALT
+new
+m=<>
+
+== written -> 0
+go
+to the tty
+0 READY 0
+moreREADY: 0 . READY:
+
+== both ways -> 0
+go
+READY:
+name? ana
+hello ana
+READY:
+
+== stdin is a pipe -> 0
+go
+stdin=p1
+abc
+tty=abc
+stdin=p2
+
+== stdin is a file -> 0
+go
+stdin=p1
+abc
+tty=abc
+stdin=p2
+
+== stdin is a pipe, Ctrl-C -> -2
+go
+^CHALT rc=<NOTREADY>
+
+== stdout is a file -> 0
+go
+abc
+got abc
+
+== stdin /dev/null, written -> 0
+go
+to the tty
+end
+
+== then a command reads it -> 0
+go
+uno
+l=uno
+dos
+x=dos
+tres
+m=tres
+
+== a thread waits in it, the main one writes, then a line -> 5
+go
+w1
+w2
+w3
+main
+abc
+thread: abc
+
+== exists -> 0
+go
+ 1
+
+== no terminal -> 0
+go
+ERROR:2 l=<> ERROR:6 No such device or address 1 ERROR:6
+

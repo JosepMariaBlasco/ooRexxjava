@@ -197,6 +197,29 @@ public final class Server {
         Runtime.getRuntime().halt(0);
     }
 
+    /**
+     * The terminal of a client whose standard streams are not relayed, made when the program
+     * opens /dev/tty (Ttys): from then on the relay writes to the socket, the answer too.
+     */
+    private static final class ClientTerminal implements java.util.function.Supplier<Relay>, AutoCloseable {
+        private final SocketChannel c;
+        private boolean gone;
+        volatile Relay relay;
+        ClientTerminal(SocketChannel c) { this.c = c; }
+        @Override public synchronized Relay get() {
+            if (relay == null) {
+                relay = new Relay(c);
+                if (gone) relay.gone();
+            }
+            return relay;
+        }
+        synchronized void gone() {
+            gone = true;
+            if (relay != null) relay.gone();
+        }
+        @Override public void close() { if (relay != null) relay.close(); }
+    }
+
     static SocketAddress address(Path p) throws ReflectiveOperationException {
         return (SocketAddress) RxApi.ADDRESS_OF.invoke(null, p.toString());
     }
@@ -240,11 +263,15 @@ public final class Server {
             o.errTty = kind[2] == 'T';
             FileChannel in = null;
             Relay relay = null;
+            ClientTerminal terminal = new ClientTerminal(c);
+            open.add(terminal);
             if (relayed) {
                 // the client's streams through the socket, its commands run by the client
                 relay = new Relay(c);
                 open.add(relay::close);
                 o.relay = relay;
+                Relay client = relay;
+                o.ttyClient = () -> client;
                 relay.isFile = kind[0] == 'F';
                 relay.fileAt = offset[0];
                 o.in = relay.in;
@@ -278,6 +305,7 @@ public final class Server {
                 o.cmdOut = ProcessBuilder.Redirect.appendTo(new File(proc + 1));
                 o.cmdErr = ProcessBuilder.Redirect.appendTo(new File(proc + 2));
                 if (kind[0] == 'F') o.inFile = in;
+                o.ttyClient = terminal;
             }
             // the run's Java side in a class loader of its own: BSF4ooRexx and the client's
             // CLASSPATH, as rexxj puts them on its class path; nothing of it is shared
@@ -302,11 +330,13 @@ public final class Server {
                     for (;;) {
                         byte[] b = w.bytes(1);
                         if (b[0] == 'S') run.signal(w.readInt());
+                        else if (b[0] == 't' && terminal.relay != null) terminal.relay.ttyAnswer(w);
                         else break;
                     }
                 } catch (IOException x) {
                     // the client went away (or the answer was sent and it closed)
                 }
+                terminal.gone();
                 if (!run.ended()) run.end(128 + 9);
             }, "rexxjvm-server-client");
             listener.setDaemon(true);
@@ -321,12 +351,16 @@ public final class Server {
             // (on Windows the whole reservation is committed; FlatMemory.release)
             if (left == 0) run.releaseMemory();
             if (relay != null) {
-                relay.exit(rc);
+                relay.exit(rc, -1);
                 return;
             }
             long inAt = -1;
             if (kind[0] == 'F') {
                 try { inAt = in.position(); } catch (IOException x) { /* closed by an interrupt */ }
+            }
+            if (terminal.relay != null) {
+                terminal.relay.exit(rc, inAt);      // after what its writer has still to write
+                return;
             }
             ByteBuffer answer = ByteBuffer.allocate(13);
             answer.put((byte) 'X').putInt(rc).putLong(inAt).flip();

@@ -36,6 +36,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * file: move it to at, if not -1, and say where it is. {@code 'X'} (int code, long -1):
  * the end.
  *
+ * <p>The client's terminal, {@code /dev/tty} opened by the program by its name ({@link Ttys}), is
+ * the client's to open, read and write, in the other mode too, where these are the only
+ * frames: {@code 'T'} (a byte, int n). {@code 'o'}: open it; {@code 'r'}: read it, as
+ * {@code 'R'}; {@code 'a'}: how much is there, as {@code 'A'}; {@code 'w'}: write the n bytes
+ * that follow. The client answers {@code 't'} (the same byte, int): 0 or its errno; the
+ * length, and the bytes, as {@code 'I'}; how much; 0 or its errno.
+ *
  * <p>From the client: {@code 'S'} (int signal), as in the other mode. {@code 'I'} (int
  * length, bytes): what one {@code 'R'} read; 0 is the end of the file, -1 an error,
  * -2 a signal ended it.
@@ -58,7 +65,7 @@ final class Relay {
     private volatile boolean closed;
 
     /** The client's standard input, standard output and error, for the run. */
-    final In in = new In();
+    final In in = new In(false);
     final OutputStream out = new Out('O'), err = new Out('E');
 
     Relay(SocketChannel c) {
@@ -127,8 +134,8 @@ final class Relay {
     }
 
     /** The answer at the end, as in the other mode: 'X', the exit code, -1; once written. */
-    void exit(int rc) throws IOException {
-        send(ByteBuffer.allocate(13).put((byte) 'X').putInt(rc).putLong(-1).flip());
+    void exit(int rc, long inAt) throws IOException {
+        send(ByteBuffer.allocate(13).put((byte) 'X').putInt(rc).putLong(inAt).flip());
         send(END);
         try {
             written.await(5, java.util.concurrent.TimeUnit.SECONDS);
@@ -161,11 +168,19 @@ final class Relay {
 
     // ---- standard input ---------------------------------------------------------------
 
-    /** What the 'I' frames bring; CLOSED when the client goes away. */
-    private final LinkedBlockingQueue<byte[]> answers = new LinkedBlockingQueue<>();
     private static final byte[] CLOSED = new byte[0], ERROR = new byte[0], SIGNAL = new byte[0];
 
+    /** The client's standard input, or its terminal (/dev/tty). */
     final class In extends InputStream {
+        private final boolean tty;
+        /** What the 'I' frames ('t', 'r') bring; CLOSED when the client goes away. */
+        private final LinkedBlockingQueue<byte[]> answers = new LinkedBlockingQueue<>();
+        /** The answers to the 'A' frames ('T', 'a'); GONE when the client goes away. */
+        private final LinkedBlockingQueue<Integer> theres = new LinkedBlockingQueue<>();
+        private final Object there = new Object();
+        private boolean thereAsked;              // an 'A' frame not answered yet
+        In(boolean tty) { this.tty = tty; }
+
         private volatile byte[] left;                     // what a read asked for and did not take
         private int at;
         private int asked;                       // 'R' frames not answered yet
@@ -184,7 +199,8 @@ final class Relay {
                     Run run = Run.current();
                     int max = Math.min(len, CHUNK);
                     boolean signals = !WinPath.WINDOWS && run != null && run.isMain();
-                    send(ByteBuffer.allocate(5).put((byte) 'R').putInt(signals ? -max : max).flip());
+                    max = signals ? -max : max;
+                    send(tty ? ttyFrame('r', max) : ByteBuffer.allocate(5).put((byte) 'R').putInt(max).flip());
                     asked++;
                 }
                 byte[] a;
@@ -220,33 +236,106 @@ final class Relay {
         synchronized int unread() { return left == null ? 0 : left.length - at; }
         synchronized void forget() { left = null; }
 
+        /** What the client has to read. One question at a time. */
+        private int there() throws IOException {
+            synchronized (there) {
+                if (!thereAsked) {
+                    send(tty ? ttyFrame('a', 0) : ByteBuffer.allocate(1).put((byte) 'A').flip());
+                    thereAsked = true;
+                }
+                int n;
+                try {
+                    n = theres.take();
+                } catch (InterruptedException x) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException();
+                }
+                if (n == GONE) { theres.add(GONE); return 0; }
+                thereAsked = false;
+                return n;
+            }
+        }
+
+        private void gone() {
+            answers.add(CLOSED);
+            theres.add(GONE);
+        }
+
         /** Whether there is input read before, or asked for, which comes before any key. */
         synchronized boolean pending() { return left != null || asked > 0; }
     }
 
-    /** The answers to the 'A' frames; GONE when the client goes away. */
-    private final LinkedBlockingQueue<Integer> theres = new LinkedBlockingQueue<>();
-    private final Object there = new Object();
-    private boolean thereAsked;                  // an 'A' frame not answered yet
+    // ---- the client's terminal, by its name (Ttys) --------------------------------------
 
-    /** What the client has to read. One question at a time. */
-    private int there() throws IOException {
-        synchronized (there) {
-            if (!thereAsked) {
-                send(ByteBuffer.allocate(1).put((byte) 'A').flip());
-                thereAsked = true;
-            }
-            int n;
+    /** The client's terminal, once {@link #ttyOpen} has opened it. */
+    final In tty = new In(true);
+    private static ByteBuffer ttyFrame(char what, int n) {
+        return ByteBuffer.allocate(6).put((byte) 'T').put((byte) what).putInt(n).flip();
+    }
+    /** The answers to 'T' 'o' and 'w'; GONE when the client went away. */
+    private final LinkedBlockingQueue<Integer> ttyDone = new LinkedBlockingQueue<>();
+    private final Object ttyCall = new Object();
+    private int ttyAsked;                        // not answered yet
+
+    private int ttyCall(ByteBuffer... frame) throws IOException {
+        synchronized (ttyCall) {
+            send(frame);
+            ttyAsked++;
+            int rc;
             try {
-                n = theres.take();
+                // a call interrupted before its answer came: that answer is not ours
+                do {
+                    rc = ttyDone.take();
+                    if (rc == GONE) { ttyDone.add(GONE); throw new IOException("the client went away"); }
+                } while (--ttyAsked > 0);
             } catch (InterruptedException x) {
                 Thread.currentThread().interrupt();
                 throw new InterruptedIOException();
             }
-            if (n == GONE) { theres.add(GONE); return 0; }
-            thereAsked = false;
-            return n;
+            return rc;
         }
+    }
+
+    /** Has the client open its /dev/tty, if it has not yet: 0, or its errno; -1, it went away. */
+    int ttyOpen() {
+        try {
+            return ttyCall(ttyFrame('o', 0));
+        } catch (IOException x) {
+            return -1;
+        }
+    }
+
+    void ttyWrite(byte[] b) throws IOException {
+        for (int at = 0; at < b.length; at += CHUNK) {
+            int n = Math.min(CHUNK, b.length - at);
+            int rc = ttyCall(ttyFrame('w', n), ByteBuffer.wrap(b, at, n));
+            if (rc != 0) throw new IOException("the client could not write to its terminal: " + rc);
+        }
+    }
+
+    /** What follows the 't' of an answer. */
+    void ttyAnswer(Server.Wire w) throws IOException {
+        byte what = w.bytes(1)[0];
+        int n = w.readInt();
+        if (what == 'r') answer(tty, n, w);
+        else if (what == 'a') tty.theres.add(Math.max(0, n));
+        else ttyDone.add(n);
+    }
+
+    private static void answer(In in, int n, Server.Wire w) throws IOException {
+        if (n > CHUNK) throw new IOException("bad length " + n);
+        in.answers.add(n == -2 ? SIGNAL : n < 0 ? ERROR : w.bytes(n));
+    }
+
+    /** The client went away: nobody waits for it any more. */
+    void gone() {
+        closed = true;
+        in.gone();
+        tty.gone();
+        ttyDone.add(GONE);
+        keys.add(GONE);
+        places.add(NOWHERE);
+        for (Command cmd : commands.values()) cmd.done.completeExceptionally(new IOException("closed"));
     }
 
     /** The client's standard input is a regular file, and where it was when the client asked. */
@@ -398,13 +487,13 @@ final class Relay {
                 if (t == 'S') {
                     run.signal(w.readInt());
                 } else if (t == 'I') {
-                    int n = w.readInt();
-                    if (n > CHUNK) throw new IOException("bad length " + n);
-                    answers.add(n == -2 ? SIGNAL : n < 0 ? ERROR : w.bytes(n));
+                    answer(in, w.readInt(), w);
+                } else if (t == 't') {
+                    ttyAnswer(w);
                 } else if (t == 'G') {
                     keys.add(w.readInt());
                 } else if (t == 'A') {
-                    theres.add(Math.max(0, w.readInt()));
+                    in.theres.add(Math.max(0, w.readInt()));
                 } else if (t == 'P') {
                     places.add(new long[] { w.readLong(), w.readLong() });
                 } else if (t == 'o' || t == 'e') {
@@ -424,12 +513,7 @@ final class Relay {
         } catch (IOException x) {
             // the client went away (or the answer was sent and it closed)
         } finally {
-            closed = true;
-            answers.add(CLOSED);
-            keys.add(GONE);
-            theres.add(GONE);
-            places.add(NOWHERE);
-            for (Command cmd : commands.values()) cmd.done.completeExceptionally(new IOException("closed"));
+            gone();
         }
     }
 }
