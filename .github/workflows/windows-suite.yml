@@ -30,6 +30,9 @@ on:
       test_rev:
         description: test/trunk revision
         default: '14202'
+      test_patch:
+        description: A patch to test/trunk that is not there yet (a file of this repository, patch -p1), or nothing
+        default: ''
       server:
         description: Through the warm JVM (rexxjs.exe), as on Linux
         default: 'true'
@@ -71,9 +74,12 @@ jobs:
           rm -f "$RUNNER_TEMP/in/dist-test/rexxjs"
           x86_64-w64-mingw32-gcc -O2 -Wall -municode -o "$RUNNER_TEMP/in/dist-test/rexxjs.exe" client/rexxjs_win.c -lws2_32 -static
       - name: The suite (test/trunk r${{ inputs.test_rev }}) and oorexxwasm's tools
+        env:
+          TEST_PATCH: ${{ inputs.test_patch }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq subversion
           svn export -q -r "${{ inputs.test_rev }}" https://svn.code.sf.net/p/oorexx/code-0/test/trunk "$RUNNER_TEMP/in/oorexx-test"
+          [ -z "$TEST_PATCH" ] || patch -p1 -d "$RUNNER_TEMP/in/oorexx-test" < "$TEST_PATCH"
           git clone -q --depth 1 https://github.com/JosepMariaBlasco/oorexxwasm "$RUNNER_TEMP/oorexxwasm"
           git -C "$RUNNER_TEMP/oorexxwasm" log -1 --oneline
           mkdir -p "$RUNNER_TEMP/in/tools/tests/suite-browser" "$RUNNER_TEMP/in/tools/results"
