@@ -224,9 +224,51 @@ final class FileSys {
     static final int O_READ = 1, O_WRITE = 2, O_CREAT = 4, O_EXCL = 8, O_TRUNC = 16;
     static final int NOSHARE_READ = 1, NOSHARE_WRITE = 2;
 
+    /*
+     * Windows' named pipes, \\.\pipe\name or \\server\pipe\name. To ask Windows for the
+     * attributes or the real name of one is to open it: a connection, which uses up the instance
+     * its server is waiting on, and the stream's own open may then find none. So a pipe is opened
+     * only when its stream is; whether it exists is looked up in the list of all pipes. As native
+     * ooRexx since r14198 (SysFileSystem::isNamedPipe(), platform/windows).
+     */
+    static boolean isPipe(Path p) {
+        if (!WinPath.WINDOWS || p == null) return false;
+        return pipeName(p.toString()) > 0;
+    }
+
+    /** Where the pipe's name begins in a Windows name; 0 if it is no pipe's. */
+    static int pipeName(String s) {
+        if (!s.startsWith("\\\\")) return 0;
+        int server = s.indexOf('\\', 2);
+        return server > 2 && s.regionMatches(true, server, "\\pipe\\", 0, 6) && s.length() > server + 6 ? server + 6 : 0;
+    }
+
+    private static boolean pipeExists(Path p) {
+        String s = p.toString();
+        int at = pipeName(s);
+        String[] all = new java.io.File(s.substring(0, at)).list();     // does not connect to any
+        if (all != null) for (String name : all) if (name.equalsIgnoreCase(s.substring(at))) return true;
+        return false;
+    }
+
+    private static int openPipe(Path p, int flags) {
+        Set<OpenOption> options = new HashSet<>();
+        if ((flags & O_READ) != 0) options.add(StandardOpenOption.READ);
+        if ((flags & O_WRITE) != 0) options.add(StandardOpenOption.WRITE);
+        try {
+            return own(FileChannel.open(p, options), p);
+        } catch (IOException | UnsupportedOperationException x) {
+            int e = error(x);
+            // all its instances are taken (ERROR_PIPE_BUSY): Windows' C library has no
+            // errno for it, and gives EINVAL
+            return -(e == EIO ? EINVAL : e);
+        }
+    }
+
     /** A handle (0 or more) of the file, or minus an error code. */
     static int fileOpen(Path p, int flags, int share) {
         if (p == null) return -ENOENT;
+        if (isPipe(p)) return openPipe(p, flags);
         Set<OpenOption> options = new HashSet<>();
         boolean write = (flags & O_WRITE) != 0;
         if ((flags & O_READ) != 0) options.add(StandardOpenOption.READ);
@@ -266,6 +308,7 @@ final class FileSys {
     static long fileSeek(int h, long offset, int whence) {
         FileChannel c = DEVICES.get(h);
         if (c == null) return -EBADF;
+        if (isPipe(FILES.get(h))) return 0;                // as a device
         try {
             long base = whence == 0 ? 0 : whence == 1 ? c.position() : c.size();
             long position = base + offset;
@@ -283,6 +326,12 @@ final class FileSys {
         Path p = FILES.get(h);
         if (c == null || p == null) return EBADF;
         long[] f = new long[F_COUNT];
+        if (isPipe(p)) {
+            f[F_TYPE] = T_FIFO;
+            f[F_NLINK] = 1;
+            for (int i = 0; i < F_COUNT; i++) m.writeLong(out + 8 * i, f[i]);
+            return 0;
+        }
         if (stat(p, true, f) != 0) {
             Arrays.fill(f, 0);
             f[F_TYPE] = T_REG;
@@ -298,7 +347,7 @@ final class FileSys {
     }
 
     private static int creationTime(Memory m, Path p, int out) {
-        if (p == null) return 0;
+        if (p == null || isPipe(p)) return 0;
         try {
             BasicFileAttributes b = Files.readAttributes(p, BasicFileAttributes.class);
             m.writeLong(out, Math.floorDiv(b.creationTime().toMillis(), 1000L));
@@ -333,6 +382,13 @@ final class FileSys {
 
     /** The file's attributes in f (SysFileCallsJava.cpp's out[]): 0, or an error code. */
     static int stat(Path p, boolean follow, long[] f) {
+        if (isPipe(p)) {                                   // by its name, a file that exists, as natively
+            if (!pipeExists(p)) return ENOENT;
+            f[F_TYPE] = T_REG;
+            f[F_MODE] = 0666;
+            f[F_NLINK] = 1;
+            return 0;
+        }
         LinkOption[] lo = follow ? FOLLOW : NOFOLLOW;
         try {
             BasicFileAttributes b = Files.readAttributes(p, BasicFileAttributes.class, lo);
@@ -477,6 +533,7 @@ final class FileSys {
     // access()'s modes (unistd.h): R_OK 4, W_OK 2, X_OK 1; 0 is F_OK
     static int access(Path p, int mode) {
         if (p == null) return ENOENT;
+        if (isPipe(p)) return !pipeExists(p) ? ENOENT : (mode & 1) != 0 ? EACCES : 0;
         List<AccessMode> l = new ArrayList<>();
         if ((mode & 4) != 0) l.add(AccessMode.READ);
         if ((mode & 2) != 0 && !WinPath.WINDOWS) l.add(AccessMode.WRITE);
@@ -531,6 +588,10 @@ final class FileSys {
     static int realPath(Memory m, Path p, int buf, int size, boolean directory) {
         if (p == null) return ENOENT;
         try {
+            if (isPipe(p)) {                               // it has no other name
+                return !pipeExists(p) ? ENOENT : directory ? ENOTDIR
+                    : Host.put(m, buf, size, WinPath.toGuest(p.toString())) == 1 ? 0 : ENAMETOOLONG;
+            }
             Path r = p.toRealPath();
             if (directory && !Files.isDirectory(r)) return ENOTDIR;
             return Host.put(m, buf, size, WinPath.toGuest(r.toString())) == 1 ? 0 : ENAMETOOLONG;
@@ -541,7 +602,7 @@ final class FileSys {
 
     /** The DOS hidden attribute of a file (its own, not a link's target): 1, 0, or -1 if unknown. */
     static int hidden(Path p) {
-        if (p == null) return -1;
+        if (p == null || isPipe(p)) return -1;
         try {
             return (Boolean) Files.getAttribute(p, "dos:hidden", NOFOLLOW) ? 1 : 0;
         } catch (IOException | RuntimeException x) {
@@ -558,7 +619,7 @@ final class FileSys {
      * Links are not followed: native ooRexx lists a link's own (FindFirstFile).
      */
     static int attributes(Path p) {
-        if (p == null) return -1;
+        if (p == null || isPipe(p)) return -1;
         try {
             DosFileAttributes d = Files.readAttributes(p, DosFileAttributes.class, NOFOLLOW);
             return (d.isArchive() ? A_ARCHIVE : 0) | (d.isHidden() ? A_HIDDEN : 0)
