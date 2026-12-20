@@ -14,4 +14,5 @@ final class Win32 {
     static int console(int fd) { return -1; }
     static int readKey(Run run, boolean echo) { return Terminal.NO_WAY; }
     static String errorText(int code) { return null; }
+    static int pipe(String name) { return -1; }
 }

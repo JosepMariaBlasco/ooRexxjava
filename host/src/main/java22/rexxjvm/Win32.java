@@ -181,4 +181,29 @@ final class Win32 {
             return null;
         }
     }
+
+    /**
+     * Whether a named pipe exists, as native ooRexx asks since r14198, which does not connect
+     * to it: WaitNamedPipe() times out if all its instances are taken. 1, 0; -1: it cannot tell.
+     */
+    static int pipe(String name) {
+        if (!OsReservation.allowed()) return -1;
+        final int ERROR_SEM_TIMEOUT = 121;
+        try (Arena a = Arena.ofConfined()) {
+            MemoryLayout state = Linker.Option.captureStateLayout();
+            MethodHandle wait = Linker.nativeLinker().downcallHandle(
+                SymbolLookup.libraryLookup("kernel32", Arena.global()).find("WaitNamedPipeW").orElseThrow(),
+                FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT), Linker.Option.captureCallState("GetLastError"));
+            MemorySegment error = a.allocate(state);
+            byte[] b = (name + "\0").getBytes(StandardCharsets.UTF_16LE);
+            MemorySegment text = a.allocate(b.length, 2);
+            MemorySegment.copy(b, 0, text, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
+            int ok = (int) wait.invokeExact(error, text, 1);
+            if (ok != 0) return 1;
+            long at = state.byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
+            return error.get(JAVA_INT, at) == ERROR_SEM_TIMEOUT ? 1 : 0;
+        } catch (Throwable x) {
+            return -1;
+        }
+    }
 }
