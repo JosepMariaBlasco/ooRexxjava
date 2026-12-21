@@ -1014,6 +1014,9 @@ relayed **441 of 463** (`suite-jvm-r14201-relay.csv`); Windows, Java 25, warm JV
 50645444046, `suite-jvm-r14201-windows-java25.csv`), the same four.
 The base is r14210 since (of `JAVA`'s sources only `wasm-windows-pipes` differs, the same file as
 built for those runs): on Windows `Stream`, `RAISE` and RexxUtil's groups pass, 40 of 40 (run 50648586397).
+r14212 (21/12/2026) corrects only the comment that r14210 put on a named pipe's `fstat()`: `LINES` and
+`CHARS` of a pipe are always 0, not what has been read already. Not yet compared with what was sent:
+SourceForge's SVN gave 503 over HTTPS that morning.
 
 ## RexxUtil and the host
 
