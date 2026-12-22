@@ -1017,6 +1017,16 @@ built for those runs): on Windows `Stream`, `RAISE` and RexxUtil's groups pass, 
 r14212 (21/12/2026) corrects only the comment that r14210 put on a named pipe's `fstat()`: `LINES` and
 `CHARS` of a pipe are always 0, not what has been read already. Byte for byte what was sent.
 
+And r14248 (22/12/2026): #2268 (`//./name` on Windows, native only), #2269 (Ctrl+C in a console read,
+native Windows only), `TRANSLATE`, string comparisons, `REPLY`, `PARSE`, `SIGNAL`, `.Package`, `MimeMultipart`,
+and ooSockets' proxies and URLs. Suite, test/trunk r14248, 466 groups: Linux, warm JVM, **440 ok** (24 no
+result: ooSockets', two of them new, and the usual), failing `SysQueryProcess` and `BEEP`, whose
+`test_beep_duration` allows 2 ms for the fall-back BEL and took 2.42 ms under load (then ten of ten,
+`suite-jvm-r14248-server.csv`); Windows, Java 25, warm JVM: **439 ok**, failing the usual `ADDRESS`,
+`rexxhide` and `rexxpaws` (run 51018941937, `suite-jvm-r14248-windows-java25.csv`). #2268's two tests,
+native-only in trunk, pass under `JAVA` on Windows with `tests/trunk/device-prefix-java.patch` (run
+51016872931): `JAVA` keeps `\\.\` with either slash too.
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
