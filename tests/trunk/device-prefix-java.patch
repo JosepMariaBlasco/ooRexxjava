@@ -1,0 +1,26 @@
+diff -ru a/ooRexx/base/bif/QUALIFY.testGroup b/ooRexx/base/bif/QUALIFY.testGroup
+--- a/ooRexx/base/bif/QUALIFY.testGroup
++++ b/ooRexx/base/bif/QUALIFY.testGroup
+@@ -286,7 +286,8 @@
+ 
+ -- the prefix "\\.\" stays if it was given, also when written with forward slashes
+ ::method test_qualify_arg_device_prefix
+-  if \.RexxInfo~platform~caselessStartsWith("Windows") then return
++  -- native Windows, and JAVA on Windows
++  if \(.RexxInfo~platform~caselessStartsWith("Windows") | (.RexxInfo~platform == "JAVA" & .File~separator == "\")) then return
+   do device over "nul", "COM10", "pipe\ooRexx-test-no-such-pipe"
+     expected = "\\.\"device
+     do prefix over "\\.\", "//./", "\\./", "/\.\"
+diff -ru a/ooRexx/base/class/Stream.testGroup b/ooRexx/base/class/Stream.testGroup
+--- a/ooRexx/base/class/Stream.testGroup
++++ b/ooRexx/base/class/Stream.testGroup
+@@ -2954,7 +2954,8 @@
+ 
+ -- Windows takes //./pipe/name for \\.\pipe\name
+ ::method test_named_pipe_forward_slashes
+-  if \.RexxInfo~platform~caselessStartsWith("Windows") then return
++  -- native Windows, and JAVA on Windows
++  if \(.RexxInfo~platform~caselessStartsWith("Windows") | (.RexxInfo~platform == "JAVA" & .File~separator == "\")) then return
+   pipe = self~pipeServer("write")
+   if pipe == "" then return
+   stream = .Stream~new(pipe~translate("/", "\"))
