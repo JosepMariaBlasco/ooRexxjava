@@ -1023,9 +1023,10 @@ and ooSockets' proxies and URLs. Suite, test/trunk r14248, 466 groups: Linux, wa
 result: ooSockets', two of them new, and the usual), failing `SysQueryProcess` and `BEEP`, whose
 `test_beep_duration` allows 2 ms for the fall-back BEL and took 2.42 ms under load (then ten of ten,
 `suite-jvm-r14248-server.csv`); Windows, Java 25, warm JVM: **439 ok**, failing the usual `ADDRESS`,
-`rexxhide` and `rexxpaws` (run 51018941937, `suite-jvm-r14248-windows-java25.csv`). #2268's two tests,
-native-only in trunk, pass under `JAVA` on Windows with `tests/trunk/device-prefix-java.patch` (run
-51016872931): `JAVA` keeps `\\.\` with either slash too.
+`rexxhide` and `rexxpaws` (run 51018941937, `suite-jvm-r14248-windows-java25.csv`). #2268's two tests pass
+under `JAVA` on Windows (run 51016872931): `JAVA` keeps `\\.\` with either slash too. They run there since test
+r14249, oorexxwasm's conditions, which cover `NODE` too (r14250 narrowed them to `JAVA` by mistake, r14251 put
+r14249's back).
 
 ## RexxUtil and the host
 
