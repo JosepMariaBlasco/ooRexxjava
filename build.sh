@@ -22,7 +22,7 @@ fi
 # export: applying it again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=14283
+OOREXX_REV=14284
 # the export is marked with its revision and the series it carries: another series is
 # a fresh export, and a fresh build tree (its toolchain file may have changed)
 MARK="$OOREXX_REV $(sha256sum < "$HERE/patches/SHA256SUMS" | cut -c1-16)"
@@ -30,7 +30,7 @@ if [ "$(cat oorexx/.svn-rev 2>/dev/null)" != "$MARK" ]; then
   rm -rf oorexx oorexx.tmp build
   svn export -q -r "$OOREXX_REV" https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   # the series for ooRexx's trunk (patches/, scripts/series-repo.sh), in order
-  # (in trunk already: the first series, wasi-build to wasi-java-embedded, r14046-r14049; the second, wasi-user and wasi-java-samefile, r14072-r14073; wasi-java-rexxutil, r14101; wasm-windows-links, r14108; wasm-windows-keys, r14189; wasm-windows-pipes, r14210)
+  # (in trunk already: the first series, wasi-build to wasi-java-embedded, r14046-r14049; the second, wasi-user and wasi-java-samefile, r14072-r14073; wasi-java-rexxutil, r14101; wasm-windows-links, r14108; wasm-windows-keys, r14189; wasm-windows-pipes, r14210; wasm-windows-pipes-lines, r14284)
   for p in "$HERE"/patches/[0-9]*.patch; do
     [ -e "$p" ] || continue
     (cd oorexx.tmp && patch -p1 -s < "$p")
