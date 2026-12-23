@@ -1028,6 +1028,14 @@ under `JAVA` on Windows (run 51016872931): `JAVA` keeps `\\.\` with either slash
 r14249, oorexxwasm's conditions, which cover `NODE` too (r14250 narrowed them to `JAVA` by mistake, r14251 put
 r14249's back).
 
+And r14283 (23/12/2026), with `patches/0001-wasm-windows-pipes-lines` (not in trunk yet): #2295 (r14264) makes
+`LINES` and `CHARS` of a named pipe wait natively for a character, or for the other end to close it, as on
+Unix; the patch gives a named pipe the permissions of its open, so that `JAVA` does the same. Measured with
+`tests/windows/named-pipes.rex` (`results/named-pipes-windows-r14283/`): Java 25 and 21 the same as native
+r14283, line by line, the name with forward slashes too (#2268). `Stream`, with #2295's three tests, 139 of 139
+on Windows (run 51333833641). Suite, test/trunk r14283, Linux, warm JVM: **443 of 468**, failing only
+`SysQueryProcess` (`suite-jvm-r14283-server.csv`).
+
 ## RexxUtil and the host
 
 What the host does not tell is an error, never a made-up value (oorexxwasm's rule, its
@@ -1086,8 +1094,8 @@ either is 3 (it was 2), and to a link to a read-only file 5 (32 since r14171's `
 A named pipe opened by its name on Windows (`\\.\pipe\...`) is as natively since r14198 (#2265): a
 transient stream, one connection, the open's own, and none for `QUERY EXISTS`, which asks
 `WaitNamedPipe()` (Java 22 and later) or lists the pipes (before; this computer's only,
-`tests/probe/pipes`). `LINES` and `CHARS` are always 0, natively too (Windows gives a pipe's mode with no
-permissions, so the stream is not `readable`): read with `LINEIN` until the state is not `READY`. Measured with
+`tests/probe/pipes`). `LINES` and `CHARS` wait for a character, or for the other end to close the pipe,
+natively since r14264 (#2295) and in `JAVA` since the base r14283; before, they were always 0. Measured with
 `tests/windows/named-pipes.rex` (`results/named-pipes-windows-r14201/`): Java 25 and 21 differ from
 native r14202 in one thing, the name with forward slashes (`//./pipe/x`), which native does not find
 (it takes it for `pipe\x`: sent to the bugs chain) and `JAVA` does. Trunk's five tests of #2265 run under `JAVA` since test r14211, and pass (run 50646622939).
@@ -1103,7 +1111,7 @@ per thread").
 | `build.sh` | Rebuilds everything from scratch. |
 | `build-test.sh` | Builds `dist-test/`, the variant with the test suite's native libraries. |
 | `scripts/saved-build.sh` | Saves the build on the branch `saved-build` and restores it. |
-| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Empty since 20/12/2026:** `wasm-windows-pipes` (`JAVA`: `fstat()` of a named pipe on a Windows host) is trunk's r14210, `wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`) is trunk's r14189, `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
+| `patches/` | Where a series of changes for ooRexx's trunk waits until it is committed (oorexxwasm's way: one patch per step, `git am` order, `SHA256SUMS`; `scripts/series-repo.sh` makes a git repository of trunk with it, `scripts/series-export.sh` writes it back, `scripts/native-unchanged.py` checks that native builds do not change). `build.sh` applies it on a fresh export of trunk. **Now, 23/12/2026:** `0001-wasm-windows-pipes-lines` (`JAVA`: a named pipe opened for reading is readable, #2295), not in trunk yet. Before it: `wasm-windows-pipes` (`JAVA`: `fstat()` of a named pipe on a Windows host) is trunk's r14210, `wasm-windows-keys` (a Windows host: `SysGetKey`'s `'00'x`, a copy to a link to a read-only file; native builds UNCHANGED on Linux, `results/native-unchanged/`) is trunk's r14189, `wasm-windows-links` is trunk's r14108, `wasi-java-rexxutil` r14101, the second series is trunk's r14072-r14073 (`wasi-user`, `wasi-java-samefile`), and the first r14046-r14049 (`wasi-build`, `wasi-rxsock`, `wasi-java-host`, `wasi-java-embedded`): trunk alone builds `JAVA`'s interpreter with `-DORX_WASM_HOST=java` (`cmake/wasm-wasi.cmake`, `common/platform/wasi/`, `common/platform/java/`, `rexxapi/common/platform/java/SysJavaConnection.cpp`, `utilities/rexx/platform/java/RexxEmbeddedJava.cpp`), and this repository's launcher runs it. |
 | `compat/` | What is not for trunk: `orx_jni.c` and `jni/jni_md.h`, the mini-JNI (import module `jni`, `host/.../Jni.java`); `orx_bsf.c`, what BSF4ooRexx's library needs to be linked in (`dlopen`, the table of linked libraries). |
 | `launchers/` | `unix/rexxj`, the launcher (`build.sh` copies it into `dist/`); `windows/`, `rexx.cmd`, `rexxj.cmd` and the tools' launchers for Windows ("Windows"). |
 | `client/` | `rexxjs.c`, the native client of the warm JVM ("A warm JVM: `rexxjs`"). |
