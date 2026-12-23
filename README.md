@@ -1034,7 +1034,8 @@ Unix; the patch gives a named pipe the permissions of its open, so that `JAVA` d
 `tests/windows/named-pipes.rex` (`results/named-pipes-windows-r14283/`): Java 25 and 21 the same as native
 r14283, line by line, the name with forward slashes too (#2268). `Stream`, with #2295's three tests, 139 of 139
 on Windows (run 51333833641). Suite, test/trunk r14283, Linux, warm JVM: **443 of 468**, failing only
-`SysQueryProcess` (`suite-jvm-r14283-server.csv`).
+`SysQueryProcess` (`suite-jvm-r14283-server.csv`); Windows, Java 25, warm JVM: **441 of 468**, the usual
+`ADDRESS`, `rexxhide` and `rexxpaws` (run 51335053327, `suite-jvm-r14283-windows-java25.csv`).
 
 ## RexxUtil and the host
 
