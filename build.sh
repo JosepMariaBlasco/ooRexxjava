@@ -22,7 +22,7 @@ fi
 # export: applying it again to a patched tree breaks it. An export is no working copy, so CMake cannot
 # read the revision from SVN (it would be 0: .RexxInfo~revision): it is given to CMake
 # as -DORX_BLD_LVL (respected since r13703, #2194)
-OOREXX_REV=14248
+OOREXX_REV=14283
 # the export is marked with its revision and the series it carries: another series is
 # a fresh export, and a fresh build tree (its toolchain file may have changed)
 MARK="$OOREXX_REV $(sha256sum < "$HERE/patches/SHA256SUMS" | cut -c1-16)"
